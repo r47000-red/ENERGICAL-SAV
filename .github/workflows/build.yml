@@ -19,15 +19,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.4'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Create Project Structure
+      - name: Accept Android Licenses
+        run: |
+          yes | sdkmanager --licenses || true
+
+      - name: Create Project Files
         run: |
           mkdir -p app/src/main/java/com/energical/sav
           mkdir -p app/src/main/assets
@@ -35,15 +34,18 @@ jobs:
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/drawable
 
-          # Download jsPDF for 100% offline PDF generation
+          # Create local.properties with SDK path
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+          # Download jsPDF
           curl -sL "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" -o app/src/main/assets/jspdf.umd.min.js
 
-          # Copy logo if exists
+          # Copy logo if uploaded
           if [ -f logo.png ]; then
             cp logo.png app/src/main/assets/logo.png
           fi
 
-          # Root settings.gradle
+          # settings.gradle
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
@@ -105,8 +107,31 @@ jobs:
 
           dependencies {
               implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'androidx.core:core:1.12.0'
           }
+          EOF
+
+          # Strings & Styles
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">ENERGICAL SAV</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/styles.xml
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+                  <item name="android:windowBackground">#F3F4F6</item>
+              </style>
+          </resources>
+          EOF
+
+          # Icon shape
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#FF5C00" />
+              <corners android:radius="12dp" />
+          </shape>
           EOF
 
           # Android Manifest
@@ -114,15 +139,14 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
               <application
                   android:allowBackup="true"
                   android:icon="@drawable/ic_launcher"
-                  android:label="ENERGICAL SAV"
+                  android:label="@string/app_name"
                   android:roundIcon="@drawable/ic_launcher"
                   android:supportsRtl="true"
-                  android:theme="@style/Theme.AppCompat.NoActionBar">
+                  android:theme="@style/AppTheme">
 
                   <activity
                       android:name=".MainActivity"
@@ -155,22 +179,6 @@ jobs:
               <cache-path name="cache_files" path="." />
               <external-cache-path name="external_cache" path="." />
           </paths>
-          EOF
-
-          # Vector Launcher Icon
-          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path
-                  android:fillColor="#FF5C00"
-                  android:pathData="M14,14h80v80h-80z" />
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M34,34h40v10h-40z M34,49h28v10h-28z M34,64h40v10h-40z" />
-          </vector>
           EOF
 
           # MainActivity.java
@@ -270,7 +278,7 @@ jobs:
           }
           EOF
 
-          # HTML / JS / CSS Application Assets
+          # HTML / Assets
           cat << 'EOF' > app/src/main/assets/index.html
           <!DOCTYPE html>
           <html lang="fr" dir="ltr">
@@ -298,40 +306,31 @@ jobs:
               .brand-text { font-size: 1.1rem; font-weight: 800; color: var(--orange); line-height: 1.1; }
               .brand-sub { font-size: 0.65rem; color: #6B7280; font-style: italic; }
               .lang-btn { background: var(--gray-bg); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 0.85rem; color: var(--text-dark); }
-              
               .container { max-width: 600px; margin: 12px auto; padding: 0 14px; }
               .card { background: var(--gray-card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); border: 1px solid #E5E7EB; }
               .card-title { font-size: 1rem; font-weight: bold; color: var(--orange); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #F3F4F6; padding-bottom: 6px; }
-              
               .fiche-badge { display: inline-block; background: #FFF0E6; color: var(--orange); padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px; }
-              
               .form-group { margin-bottom: 12px; }
               label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #4B5563; }
               input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #FAFAFA; transition: 0.2s; }
               input:focus, select:focus, textarea:focus { border-color: var(--orange); outline: none; background: #FFFFFF; box-shadow: 0 0 0 2px rgba(255,92,0,0.15); }
               .is-invalid { border-color: var(--red-err) !important; background-color: #FEF2F2 !important; }
-              
               .total-box { background: #FFF7ED; border: 1px dashed var(--orange); border-radius: 8px; padding: 12px; text-align: center; margin-top: 10px; }
               .total-amount { font-size: 1.3rem; font-weight: 800; color: var(--orange); }
-
               #sig-canvas { width: 100%; height: 140px; border: 1px dashed #9CA3AF; border-radius: 8px; background: #FFFFFF; touch-action: none; cursor: crosshair; }
               .sig-clear { background: #E5E7EB; color: #374151; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; margin-top: 6px; cursor: pointer; float: right; }
-
               .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; transition: 0.15s; }
               .btn-orange { background: var(--orange); color: #FFFFFF; }
               .btn-orange:active { background: var(--orange-dark); }
               .btn-whatsapp { background: var(--green-wa); color: #FFFFFF; }
               .btn-whatsapp:active { background: #1EBE5D; }
-
               .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #FFFFFF; border-top: 1px solid var(--border); display: flex; height: 56px; z-index: 99; }
               .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.75rem; color: #6B7280; text-decoration: none; cursor: pointer; font-weight: 600; }
               .nav-item.active { color: var(--orange); border-top: 3px solid var(--orange); }
-
               .fiche-item { background: #FFFFFF; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--orange); box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
               .fiche-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 6px; }
               .fiche-actions { display: flex; gap: 8px; margin-top: 8px; }
               .btn-sm { flex: 1; padding: 6px 10px; font-size: 0.8rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; text-align: center; }
-              .btn-sm-view { background: #E5E7EB; color: #374151; }
               .btn-sm-wa { background: var(--green-wa); color: #FFFFFF; }
               .btn-sm-del { background: #FEE2E2; color: var(--red-err); max-width: 40px; }
             </style>
@@ -349,7 +348,7 @@ jobs:
               <button class="lang-btn" id="lang-toggle" onclick="toggleLanguage()">العربية 🇩🇿</button>
             </header>
 
-            <!-- TAB 1: FORM -->
+            <!-- FORM -->
             <div id="tab-form" class="container">
               <div class="fiche-badge" id="fiche-number-badge">FICHE N° 000001</div>
 
@@ -357,7 +356,7 @@ jobs:
                 <div class="card-title">👨‍🔧 <span data-i18n="sec_tech">Technicien</span></div>
                 <div class="form-group">
                   <label data-i18n="tech_name">Nom du technicien *</label>
-                  <input type="text" id="tech_name" placeholder="Ex: Karim Benali">
+                  <input type="text" id="tech_name" placeholder="Nom du technicien">
                 </div>
               </div>
 
@@ -369,7 +368,7 @@ jobs:
                 </div>
                 <div class="form-group">
                   <label data-i18n="client_addr">Adresse *</label>
-                  <input type="text" id="client_addr" placeholder="Ville, quartier...">
+                  <input type="text" id="client_addr" placeholder="Adresse complète">
                 </div>
                 <div class="form-group">
                   <label data-i18n="client_phone">Numéro de téléphone *</label>
@@ -392,26 +391,26 @@ jobs:
                 </div>
                 <div class="form-group">
                   <label data-i18n="app_serial">Numéro de série *</label>
-                  <input type="text" id="app_serial" placeholder="Ex: SN-8823491">
+                  <input type="text" id="app_serial" placeholder="N° de série">
                 </div>
                 <div class="form-group">
                   <label data-i18n="app_desc">Description de la panne *</label>
-                  <textarea id="app_desc" rows="2" placeholder="Détails de la panne..."></textarea>
+                  <textarea id="app_desc" rows="2" placeholder="Description..."></textarea>
                 </div>
                 <div class="form-group">
                   <label data-i18n="app_parts">Pièces de rechange utilisées *</label>
-                  <textarea id="app_parts" rows="2" placeholder="Pièces remplacées (ou 'Aucune')"></textarea>
+                  <textarea id="app_parts" rows="2" placeholder="Pièces (ou 'Aucune')"></textarea>
                 </div>
               </div>
 
               <div class="card">
                 <div class="card-title">💰 <span data-i18n="sec_cost">Coûts</span></div>
                 <div class="form-group">
-                  <label data-i18n="cost_labor">Thmen taslih (Main d'œuvre) DA *</label>
+                  <label data-i18n="cost_labor">Prix de réparation (DA) *</label>
                   <input type="number" id="cost_labor" value="0" min="0" oninput="calcTotal()">
                 </div>
                 <div class="form-group">
-                  <label data-i18n="cost_parts">Thmen qitaa el ghiyar (Pièces) DA *</label>
+                  <label data-i18n="cost_parts">Prix des pièces de rechange (DA) *</label>
                   <input type="number" id="cost_parts" value="0" min="0" oninput="calcTotal()">
                 </div>
                 <div class="total-box">
@@ -442,9 +441,9 @@ jobs:
               </button>
             </div>
 
-            <!-- TAB 2: MES FICHES -->
+            <!-- MES FICHES -->
             <div id="tab-list" class="container" style="display:none;">
-              <input type="text" id="search-input" placeholder="🔍 Rechercher (nom, tél, série, n°)..." oninput="renderFichesList()" style="margin-bottom:12px;">
+              <input type="text" id="search-input" placeholder="🔍 Rechercher..." oninput="renderFichesList()" style="margin-bottom:12px;">
               <div id="fiches-container"></div>
             </div>
 
@@ -466,62 +465,36 @@ jobs:
 
               const i18n = {
                 fr: {
-                  sec_tech: "Technicien",
-                  tech_name: "Nom du technicien *",
-                  sec_client: "Informations Client",
-                  client_name: "Nom et Prénom *",
-                  client_addr: "Adresse *",
-                  client_phone: "Numéro de téléphone *",
-                  sec_appliance: "Informations Appareil",
-                  app_type: "Type d'appareil *",
-                  select_app: "-- Sélectionner un appareil --",
-                  app_serial: "Numéro de série *",
-                  app_desc: "Description de la panne *",
-                  app_parts: "Pièces de rechange utilisées *",
-                  sec_cost: "Coût de la réparation",
-                  cost_labor: "Thmen taslih (Main d'œuvre) DA *",
-                  cost_parts: "Thmen qitaa el ghiyar (Pièces) DA *",
-                  total_amount: "MONTANT TOTAL",
-                  sec_date: "Date & Signature",
-                  rep_date: "Date de réparation *",
-                  tech_sig: "Signature du technicien *",
-                  clear_sig: "Effacer",
-                  btn_save: "Enregistrer la fiche",
-                  btn_whatsapp: "Envoyer via WhatsApp",
-                  nav_new: "Nouvelle",
-                  nav_saved: "Mes fiches",
+                  sec_tech: "Technicien", tech_name: "Nom du technicien *",
+                  sec_client: "Informations Client", client_name: "Nom et Prénom *",
+                  client_addr: "Adresse *", client_phone: "Numéro de téléphone *",
+                  sec_appliance: "Informations Appareil", app_type: "Type d'appareil *",
+                  select_app: "-- Sélectionner un appareil --", app_serial: "Numéro de série *",
+                  app_desc: "Description de la panne *", app_parts: "Pièces de rechange utilisées *",
+                  sec_cost: "Coût de la réparation", cost_labor: "Prix de réparation (DA) *",
+                  cost_parts: "Prix des pièces de rechange (DA) *", total_amount: "MONTANT TOTAL",
+                  sec_date: "Date & Signature", rep_date: "Date de réparation *",
+                  tech_sig: "Signature du technicien *", clear_sig: "Effacer",
+                  btn_save: "Enregistrer la fiche", btn_whatsapp: "Envoyer via WhatsApp",
+                  nav_new: "Nouvelle", nav_saved: "Mes fiches",
                   err_missing: "Veuillez remplir toutes les cases obligatoires et signer !",
-                  saved_ok: "Fiche enregistrée avec succès !",
-                  confirm_del: "Supprimer cette fiche ?"
+                  saved_ok: "Fiche enregistrée avec succès !", confirm_del: "Supprimer cette fiche ?"
                 },
                 ar: {
-                  sec_tech: "معلومات التقني",
-                  tech_name: "اسم التقني *",
-                  sec_client: "معلومات الزبون",
-                  client_name: "الاسم واللقب *",
-                  client_addr: "العنوان *",
-                  client_phone: "رقم الهاتف *",
-                  sec_appliance: "معلومات الجهاز",
-                  app_type: "نوع الجهاز *",
-                  select_app: "-- اختر نوع الجهاز --",
-                  app_serial: "الرقم التسلسلي *",
-                  app_desc: "وصف العطب *",
-                  app_parts: "قطع الغيار المستعملة *",
-                  sec_cost: "تكاليف الصيانة",
-                  cost_labor: "ثمن التصليح (DA) *",
-                  cost_parts: "ثمن قطع الغيار (DA) *",
-                  total_amount: "المبلغ الإجمالي",
-                  sec_date: "التاريخ والإمضاء",
-                  rep_date: "تاريخ الإصلاح *",
-                  tech_sig: "إمضاء التقني *",
-                  clear_sig: "مسح الإمضاء",
-                  btn_save: "حفظ البطاقة",
-                  btn_whatsapp: "إرسال عبر واتساب",
-                  nav_new: "بطاقة جديدة",
-                  nav_saved: "بطاقاتي",
+                  sec_tech: "معلومات التقني", tech_name: "اسم التقني *",
+                  sec_client: "معلومات الزبون", client_name: "الاسم واللقب *",
+                  client_addr: "العنوان *", client_phone: "رقم الهاتف *",
+                  sec_appliance: "معلومات الجهاز", app_type: "نوع الجهاز *",
+                  select_app: "-- اختر نوع الجهاز --", app_serial: "الرقم التسلسلي *",
+                  app_desc: "وصف العطب *", app_parts: "قطع الغيار المستعملة *",
+                  sec_cost: "تكاليف الصيانة", cost_labor: "ثمن التصليح (DA) *",
+                  cost_parts: "ثمن قطع الغيار (DA) *", total_amount: "المبلغ الإجمالي",
+                  sec_date: "التاريخ والإمضاء", rep_date: "تاريخ الإصلاح *",
+                  tech_sig: "إمضاء التقني *", clear_sig: "مسح الإمضاء",
+                  btn_save: "حفظ البطاقة", btn_whatsapp: "إرسال عبر واتساب",
+                  nav_new: "بطاقة جديدة", nav_saved: "بطاقاتي",
                   err_missing: "يرجى ملء جميع الخانات الإجبارية وإضافة الإمضاء!",
-                  saved_ok: "تم حفظ البطاقة بنجاح!",
-                  confirm_del: "هل تريد حذف هذه البطاقة؟"
+                  saved_ok: "تم حفظ البطاقة بنجاح!", confirm_del: "هل تريد حذف هذه البطاقة؟"
                 }
               };
 
@@ -663,7 +636,6 @@ jobs:
                   }
                 }
 
-                // Reset form for next entry
                 clearSignature();
                 document.getElementById('client_name').value = '';
                 document.getElementById('client_addr').value = '';
@@ -684,7 +656,6 @@ jobs:
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF({ format: 'a4', unit: 'mm' });
 
-                // Header Orange Strip
                 doc.setFillColor(255, 92, 0);
                 doc.rect(0, 0, 210, 18, 'F');
                 doc.setTextColor(255, 255, 255);
@@ -692,7 +663,6 @@ jobs:
                 doc.setFont(undefined, 'bold');
                 doc.text("ENERGICAL - SERVICE MAINTENANCE (SAV)", 105, 12, { align: 'center' });
 
-                // Subheader Box
                 doc.setTextColor(55, 65, 81);
                 doc.setFontSize(11);
                 doc.text("FICHE N°: " + fiche.id, 15, 28);
@@ -703,7 +673,6 @@ jobs:
                 doc.setLineWidth(0.8);
                 doc.line(15, 40, 195, 40);
 
-                // Client Info Box
                 doc.setFillColor(243, 244, 246);
                 doc.rect(15, 44, 180, 28, 'F');
                 doc.setFont(undefined, 'bold');
@@ -713,7 +682,6 @@ jobs:
                 doc.text("Téléphone: " + fiche.phone, 120, 58);
                 doc.text("Adresse: " + fiche.addr, 20, 66);
 
-                // Appliance Info Box
                 doc.setFillColor(243, 244, 246);
                 doc.rect(15, 76, 180, 54, 'F');
                 doc.setFont(undefined, 'bold');
@@ -724,7 +692,6 @@ jobs:
                 doc.text("Description de la panne: " + fiche.desc, 20, 100, { maxWidth: 170 });
                 doc.text("Pièces de rechange: " + fiche.parts, 20, 116, { maxWidth: 170 });
 
-                // Costs Table
                 const total = (fiche.labor + fiche.partsCost).toFixed(2);
                 doc.rect(15, 134, 180, 32);
                 doc.line(15, 142, 195, 142);
@@ -742,7 +709,6 @@ jobs:
                 doc.text("TOTAL:", 20, 163);
                 doc.text(total + " DA", 150, 163);
 
-                // Signature Box
                 doc.setTextColor(55, 65, 81);
                 doc.setFont(undefined, 'bold');
                 doc.text("Signature du Technicien:", 130, 180);
@@ -823,12 +789,16 @@ jobs:
           </html>
           EOF
 
-      - name: Build APK with Gradle
+      - name: Setup Gradle Wrapper
         run: |
-          gradle assembleDebug --stacktrace
+          gradle wrapper --gradle-version 8.4
+
+      - name: Build APK with Gradle Wrapper
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ENERGICAL_SAV_APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
