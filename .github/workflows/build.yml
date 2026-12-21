@@ -1,798 +1,787 @@
-name: Build ENERGICAL SAV APK
+steps:
+  - name: Checkout Code
+    uses: actions/checkout@v4
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+  - name: Set up JDK 17
+    uses: actions/setup-java@v4
+    with:
+      distribution: 'temurin'
+      java-version: '17'
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+  - name: Setup Gradle
+    uses: gradle/actions/setup-gradle@v3
+    with:
+      gradle-version: '8.4'
 
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+  - name: Create Project Files
+    run: |
+      mkdir -p app/src/main/java/com/energical/sav
+      mkdir -p app/src/main/assets
+      mkdir -p app/src/main/res/xml
+      mkdir -p app/src/main/res/values
+      mkdir -p app/src/main/res/drawable
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+      # Use pre-installed Android SDK on GitHub Runner
+      echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.4'
+      # Download jsPDF library for offline PDF generation
+      curl -sL "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" -o app/src/main/assets/jspdf.umd.min.js
 
-      - name: Create Project Files
-        run: |
-          mkdir -p app/src/main/java/com/energical/sav
-          mkdir -p app/src/main/assets
-          mkdir -p app/src/main/res/xml
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/drawable
+      # Copy logo if exists
+      if [ -f logo.png ]; then
+        cp logo.png app/src/main/assets/logo.png
+      fi
 
-          # Use pre-installed Android SDK on GitHub Runner
-          echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
-
-          # Download jsPDF library for offline PDF generation
-          curl -sL "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" -o app/src/main/assets/jspdf.umd.min.js
-
-          # Copy logo if exists
-          if [ -f logo.png ]; then
-            cp logo.png app/src/main/assets/logo.png
-          fi
-
-          # settings.gradle
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
+      # settings.gradle
+      cat << 'EOF' > settings.gradle
+      pluginManagement {
+          repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
           }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+      }
+      dependencyResolutionManagement {
+          repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+          repositories {
+              google()
+              mavenCentral()
           }
-          rootProject.name = "ENERGICAL-SAV"
-          include ':app'
-          EOF
+      }
+      rootProject.name = "ENERGICAL-SAV"
+      include ':app'
+      EOF
 
-          # Root build.gradle
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-          }
-          EOF
+      # Root build.gradle
+      cat << 'EOF' > build.gradle
+      plugins {
+          id 'com.android.application' version '8.2.2' apply false
+      }
+      EOF
 
-          # App build.gradle
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
+      # App build.gradle
+      cat << 'EOF' > app/build.gradle
+      plugins {
+          id 'com.android.application'
+      }
 
-          android {
-              namespace 'com.energical.sav'
-              compileSdk 34
+      android {
+          namespace 'com.energical.sav'
+          compileSdk 34
 
-              defaultConfig {
-                  applicationId "com.energical.sav"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
-
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                      signingConfig signingConfigs.debug
-                  }
-                  debug {
-                      signingConfig signingConfigs.debug
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
+          defaultConfig {
+              applicationId "com.energical.sav"
+              minSdk 24
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
           }
 
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-          }
-          EOF
-
-          # Strings & Theme
-          cat << 'EOF' > app/src/main/res/values/strings.xml
-          <resources>
-              <string name="app_name">ENERGICAL SAV</string>
-          </resources>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/values/styles.xml
-          <resources>
-              <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
-                  <item name="android:windowBackground">#F3F4F6</item>
-              </style>
-          </resources>
-          EOF
-
-          # App Launcher Icon (Orange Badge)
-          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <solid android:color="#FF5C00" />
-              <corners android:radius="14dp" />
-          </shape>
-          EOF
-
-          # Android Manifest
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-
-              <application
-                  android:allowBackup="true"
-                  android:icon="@drawable/ic_launcher"
-                  android:label="@string/app_name"
-                  android:roundIcon="@drawable/ic_launcher"
-                  android:supportsRtl="true"
-                  android:theme="@style/AppTheme">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
-                      android:windowSoftInputMode="adjustResize">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-
-                  <provider
-                      android:name="androidx.core.content.FileProvider"
-                      android:authorities="com.energical.sav.fileprovider"
-                      android:exported="false"
-                      android:grantUriPermissions="true">
-                      <meta-data
-                          android:name="android.support.FILE_PROVIDER_PATHS"
-                          android:resource="@xml/file_paths" />
-                  </provider>
-              </application>
-          </manifest>
-          EOF
-
-          # File Provider Paths for WhatsApp Share
-          cat << 'EOF' > app/src/main/res/xml/file_paths.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <paths>
-              <cache-path name="cache_files" path="." />
-              <external-cache-path name="external_cache" path="." />
-          </paths>
-          EOF
-
-          # MainActivity.java
-          cat << 'EOF' > app/src/main/java/com/energical/sav/MainActivity.java
-          package com.energical.sav;
-
-          import android.annotation.SuppressLint;
-          import android.content.Intent;
-          import android.net.Uri;
-          import android.os.Bundle;
-          import android.util.Base64;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.widget.Toast;
-          import androidx.appcompat.app.AppCompatActivity;
-          import androidx.core.content.FileProvider;
-          import java.io.File;
-          import java.io.FileOutputStream;
-
-          public class MainActivity extends AppCompatActivity {
-              private WebView webView;
-
-              @SuppressLint("SetJavaScriptEnabled")
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  webView = new WebView(this);
-                  setContentView(webView);
-
-                  WebSettings ws = webView.getSettings();
-                  ws.setJavaScriptEnabled(true);
-                  ws.setDomStorageEnabled(true);
-                  ws.setAllowFileAccess(true);
-                  ws.setAllowContentAccess(true);
-
-                  webView.addJavascriptInterface(new WebAppInterface(), "Android");
-                  webView.loadUrl("file:///android_asset/index.html");
+          buildTypes {
+              release {
+                  minifyEnabled false
+                  signingConfig signingConfigs.debug
               }
+              debug {
+                  signingConfig signingConfigs.debug
+              }
+          }
+          compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+          }
+      }
 
-              public class WebAppInterface {
-                  @JavascriptInterface
-                  public void shareToWhatsApp(String base64Pdf, String fileName, String phone) {
-                      try {
-                          String cleanBase64 = base64Pdf.contains(",") ? base64Pdf.split(",")[1] : base64Pdf;
-                          byte[] pdfBytes = Base64.decode(cleanBase64, Base64.DEFAULT);
+      dependencies {
+          implementation 'androidx.appcompat:appcompat:1.6.1'
+      }
+      EOF
 
-                          File cacheDir = new File(getCacheDir(), "fiches");
-                          if (!cacheDir.exists()) cacheDir.mkdirs();
-                          File pdfFile = new File(cacheDir, fileName);
-                          FileOutputStream fos = new FileOutputStream(pdfFile);
-                          fos.write(pdfBytes);
-                          fos.close();
+      # Strings & Theme
+      cat << 'EOF' > app/src/main/res/values/strings.xml
+      <resources>
+          <string name="app_name">ENERGICAL SAV</string>
+      </resources>
+      EOF
 
-                          Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+      cat << 'EOF' > app/src/main/res/values/styles.xml
+      <resources>
+          <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+              <item name="android:windowBackground">#F3F4F6</item>
+          </style>
+      </resources>
+      EOF
 
-                          Intent sendIntent = new Intent(Intent.ACTION_SEND);
-                          sendIntent.setType("application/pdf");
-                          sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
-                          sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      # App Launcher Icon (Orange Badge)
+      cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
+      <?xml version="1.0" encoding="utf-8"?>
+      <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+          <solid android:color="#FF5C00" />
+          <corners android:radius="14dp" />
+      </shape>
+      EOF
 
-                          String cleanPhone = phone.replaceAll("[^0-9]", "");
-                          if (cleanPhone.startsWith("0")) {
-                              cleanPhone = "213" + cleanPhone.substring(1);
-                          }
-                          if (!cleanPhone.isEmpty()) {
-                              sendIntent.putExtra("jid", cleanPhone + "@s.whatsapp.net");
-                          }
-                          sendIntent.setPackage("com.whatsapp");
+      # Android Manifest
+      cat << 'EOF' > app/src/main/AndroidManifest.xml
+      <?xml version="1.0" encoding="utf-8"?>
+      <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <uses-permission android:name="android.permission.INTERNET" />
 
-                          try {
-                              startActivity(sendIntent);
-                          } catch (Exception e) {
-                              Intent chooser = Intent.createChooser(sendIntent, "Partager la fiche de maintenance");
-                              chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                              startActivity(chooser);
-                          }
-                      } catch (Exception ex) {
-                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erreur: " + ex.getMessage(), Toast.LENGTH_LONG).show());
+          <application
+              android:allowBackup="true"
+              android:icon="@drawable/ic_launcher"
+              android:label="@string/app_name"
+              android:roundIcon="@drawable/ic_launcher"
+              android:supportsRtl="true"
+              android:theme="@style/AppTheme">
+
+              <activity
+                  android:name=".MainActivity"
+                  android:exported="true"
+                  android:configChanges="orientation|screenSize|keyboardHidden"
+                  android:windowSoftInputMode="adjustResize">
+                  <intent-filter>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent-filter>
+              </activity>
+
+              <provider
+                  android:name="androidx.core.content.FileProvider"
+                  android:authorities="com.energical.sav.fileprovider"
+                  android:exported="false"
+                  android:grantUriPermissions="true">
+                  <meta-data
+                      android:name="android.support.FILE_PROVIDER_PATHS"
+                      android:resource="@xml/file_paths" />
+              </provider>
+          </application>
+      </manifest>
+      EOF
+
+      # File Provider Paths for WhatsApp Share
+      cat << 'EOF' > app/src/main/res/xml/file_paths.xml
+      <?xml version="1.0" encoding="utf-8"?>
+      <paths>
+          <cache-path name="cache_files" path="." />
+          <external-cache-path name="external_cache" path="." />
+      </paths>
+      EOF
+
+      # MainActivity.java
+      cat << 'EOF' > app/src/main/java/com/energical/sav/MainActivity.java
+      package com.energical.sav;
+
+      import android.annotation.SuppressLint;
+      import android.content.Intent;
+      import android.net.Uri;
+      import android.os.Bundle;
+      import android.util.Base64;
+      import android.webkit.JavascriptInterface;
+      import android.webkit.WebSettings;
+      import android.webkit.WebView;
+      import android.widget.Toast;
+      import androidx.appcompat.app.AppCompatActivity;
+      import androidx.core.content.FileProvider;
+      import java.io.File;
+      import java.io.FileOutputStream;
+
+      public class MainActivity extends AppCompatActivity {
+          private WebView webView;
+
+          @SuppressLint("SetJavaScriptEnabled")
+          @Override
+          protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              webView = new WebView(this);
+              setContentView(webView);
+
+              WebSettings ws = webView.getSettings();
+              ws.setJavaScriptEnabled(true);
+              ws.setDomStorageEnabled(true);
+              ws.setAllowFileAccess(true);
+              ws.setAllowContentAccess(true);
+
+              webView.addJavascriptInterface(new WebAppInterface(), "Android");
+              webView.loadUrl("file:///android_asset/index.html");
+          }
+
+          public class WebAppInterface {
+              @JavascriptInterface
+              public void shareToWhatsApp(String base64Pdf, String fileName, String phone) {
+                  try {
+                      String cleanBase64 = base64Pdf.contains(",") ? base64Pdf.split(",")[1] : base64Pdf;
+                      byte[] pdfBytes = Base64.decode(cleanBase64, Base64.DEFAULT);
+
+                      File cacheDir = new File(getCacheDir(), "fiches");
+                      if (!cacheDir.exists()) cacheDir.mkdirs();
+                      File pdfFile = new File(cacheDir, fileName);
+                      FileOutputStream fos = new FileOutputStream(pdfFile);
+                      fos.write(pdfBytes);
+                      fos.close();
+
+                      Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+
+                      Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                      sendIntent.setType("application/pdf");
+                      sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                      sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                      String cleanPhone = phone.replaceAll("[^0-9]", "");
+                      if (cleanPhone.startsWith("0")) {
+                          cleanPhone = "213" + cleanPhone.substring(1);
                       }
-                  }
+                      if (!cleanPhone.isEmpty()) {
+                          sendIntent.putExtra("jid", cleanPhone + "@s.whatsapp.net");
+                      }
+                      sendIntent.setPackage("com.whatsapp");
 
-                  @JavascriptInterface
-                  public void showToast(String msg) {
-                      runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
+                      try {
+                          startActivity(sendIntent);
+                      } catch (Exception e) {
+                          Intent chooser = Intent.createChooser(sendIntent, "Partager la fiche de maintenance");
+                          chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                          startActivity(chooser);
+                      }
+                  } catch (Exception ex) {
+                      runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erreur: " + ex.getMessage(), Toast.LENGTH_LONG).show());
                   }
               }
 
-              @Override
-              public void onBackPressed() {
-                  if (webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
+              @JavascriptInterface
+              public void showToast(String msg) {
+                  runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
               }
           }
-          EOF
 
-          # HTML / JS / CSS (Complete App Interface)
-          cat << 'EOF' > app/src/main/assets/index.html
-          <!DOCTYPE html>
-          <html lang="fr" dir="ltr">
-          <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-            <title>ENERGICAL SAV</title>
-            <script src="jspdf.umd.min.js"></script>
-            <style>
-              :root {
-                --orange: #FF5C00;
-                --orange-dark: #E05200;
-                --gray-bg: #F3F4F6;
-                --gray-card: #FFFFFF;
-                --text-dark: #374151;
-                --border: #D1D5DB;
-                --green-wa: #25D366;
-                --red-err: #EF4444;
+          @Override
+          public void onBackPressed() {
+              if (webView.canGoBack()) {
+                  webView.goBack();
+              } else {
+                  super.onBackPressed();
               }
-              * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-              body { background-color: var(--gray-bg); color: var(--text-dark); padding-bottom: 70px; }
-              header { background: #FFFFFF; border-bottom: 2px solid var(--orange); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-              .logo-box { display: flex; align-items: center; gap: 8px; }
-              .logo-box img { height: 38px; max-width: 130px; object-fit: contain; }
-              .brand-text { font-size: 1.1rem; font-weight: 800; color: var(--orange); line-height: 1.1; }
-              .brand-sub { font-size: 0.65rem; color: #6B7280; font-style: italic; }
-              .lang-btn { background: var(--gray-bg); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 0.85rem; color: var(--text-dark); }
-              .container { max-width: 600px; margin: 12px auto; padding: 0 14px; }
-              .card { background: var(--gray-card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); border: 1px solid #E5E7EB; }
-              .card-title { font-size: 1rem; font-weight: bold; color: var(--orange); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #F3F4F6; padding-bottom: 6px; }
-              .fiche-badge { display: inline-block; background: #FFF0E6; color: var(--orange); padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px; }
-              .form-group { margin-bottom: 12px; }
-              label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #4B5563; }
-              input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #FAFAFA; transition: 0.2s; }
-              input:focus, select:focus, textarea:focus { border-color: var(--orange); outline: none; background: #FFFFFF; box-shadow: 0 0 0 2px rgba(255,92,0,0.15); }
-              .is-invalid { border-color: var(--red-err) !important; background-color: #FEF2F2 !important; }
-              .total-box { background: #FFF7ED; border: 1px dashed var(--orange); border-radius: 8px; padding: 12px; text-align: center; margin-top: 10px; }
-              .total-amount { font-size: 1.3rem; font-weight: 800; color: var(--orange); }
-              #sig-canvas { width: 100%; height: 140px; border: 1px dashed #9CA3AF; border-radius: 8px; background: #FFFFFF; touch-action: none; cursor: crosshair; }
-              .sig-clear { background: #E5E7EB; color: #374151; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; margin-top: 6px; cursor: pointer; float: right; }
-              .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; transition: 0.15s; }
-              .btn-orange { background: var(--orange); color: #FFFFFF; }
-              .btn-orange:active { background: var(--orange-dark); }
-              .btn-whatsapp { background: var(--green-wa); color: #FFFFFF; }
-              .btn-whatsapp:active { background: #1EBE5D; }
-              .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #FFFFFF; border-top: 1px solid var(--border); display: flex; height: 56px; z-index: 99; }
-              .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.75rem; color: #6B7280; text-decoration: none; cursor: pointer; font-weight: 600; }
-              .nav-item.active { color: var(--orange); border-top: 3px solid var(--orange); }
-              .fiche-item { background: #FFFFFF; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--orange); box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-              .fiche-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 6px; }
-              .fiche-actions { display: flex; gap: 8px; margin-top: 8px; }
-              .btn-sm { flex: 1; padding: 6px 10px; font-size: 0.8rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; text-align: center; }
-              .btn-sm-wa { background: var(--green-wa); color: #FFFFFF; }
-              .btn-sm-del { background: #FEE2E2; color: var(--red-err); max-width: 40px; }
-            </style>
-          </head>
-          <body>
+          }
+      }
+      EOF
 
-            <header>
-              <div class="logo-box">
-                <img src="logo.png" alt="ENERGICAL" onerror="this.style.display='none'">
-                <div>
-                  <div class="brand-text">ENERGICAL</div>
-                  <div class="brand-sub">Beyond Your Dreams</div>
-                </div>
-              </div>
-              <button class="lang-btn" id="lang-toggle" onclick="toggleLanguage()">العربية 🇩🇿</button>
-            </header>
+      # HTML / JS / CSS (Complete App Interface)
+      cat << 'EOF' > app/src/main/assets/index.html
+      <!DOCTYPE html>
+      <html lang="fr" dir="ltr">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+        <title>ENERGICAL SAV</title>
+        <script src="jspdf.umd.min.js"></script>
+        <style>
+          :root {
+            --orange: #FF5C00;
+            --orange-dark: #E05200;
+            --gray-bg: #F3F4F6;
+            --gray-card: #FFFFFF;
+            --text-dark: #374151;
+            --border: #D1D5DB;
+            --green-wa: #25D366;
+            --red-err: #EF4444;
+          }
+          * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+          body { background-color: var(--gray-bg); color: var(--text-dark); padding-bottom: 70px; }
+          header { background: #FFFFFF; border-bottom: 2px solid var(--orange); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+          .logo-box { display: flex; align-items: center; gap: 8px; }
+          .logo-box img { height: 38px; max-width: 130px; object-fit: contain; }
+          .brand-text { font-size: 1.1rem; font-weight: 800; color: var(--orange); line-height: 1.1; }
+          .brand-sub { font-size: 0.65rem; color: #6B7280; font-style: italic; }
+          .lang-btn { background: var(--gray-bg); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 0.85rem; color: var(--text-dark); }
+          .container { max-width: 600px; margin: 12px auto; padding: 0 14px; }
+          .card { background: var(--gray-card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); border: 1px solid #E5E7EB; }
+          .card-title { font-size: 1rem; font-weight: bold; color: var(--orange); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #F3F4F6; padding-bottom: 6px; }
+          .fiche-badge { display: inline-block; background: #FFF0E6; color: var(--orange); padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px; }
+          .form-group { margin-bottom: 12px; }
+          label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #4B5563; }
+          input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #FAFAFA; transition: 0.2s; }
+          input:focus, select:focus, textarea:focus { border-color: var(--orange); outline: none; background: #FFFFFF; box-shadow: 0 0 0 2px rgba(255,92,0,0.15); }
+          .is-invalid { border-color: var(--red-err) !important; background-color: #FEF2F2 !important; }
+          .total-box { background: #FFF7ED; border: 1px dashed var(--orange); border-radius: 8px; padding: 12px; text-align: center; margin-top: 10px; }
+          .total-amount { font-size: 1.3rem; font-weight: 800; color: var(--orange); }
+          #sig-canvas { width: 100%; height: 140px; border: 1px dashed #9CA3AF; border-radius: 8px; background: #FFFFFF; touch-action: none; cursor: crosshair; }
+          .sig-clear { background: #E5E7EB; color: #374151; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; margin-top: 6px; cursor: pointer; float: right; }
+          .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; transition: 0.15s; }
+          .btn-orange { background: var(--orange); color: #FFFFFF; }
+          .btn-orange:active { background: var(--orange-dark); }
+          .btn-whatsapp { background: var(--green-wa); color: #FFFFFF; }
+          .btn-whatsapp:active { background: #1EBE5D; }
+          .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #FFFFFF; border-top: 1px solid var(--border); display: flex; height: 56px; z-index: 99; }
+          .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.75rem; color: #6B7280; text-decoration: none; cursor: pointer; font-weight: 600; }
+          .nav-item.active { color: var(--orange); border-top: 3px solid var(--orange); }
+          .fiche-item { background: #FFFFFF; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--orange); box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+          .fiche-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 6px; }
+          .fiche-actions { display: flex; gap: 8px; margin-top: 8px; }
+          .btn-sm { flex: 1; padding: 6px 10px; font-size: 0.8rem; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; text-align: center; }
+          .btn-sm-wa { background: var(--green-wa); color: #FFFFFF; }
+          .btn-sm-del { background: #FEE2E2; color: var(--red-err); max-width: 40px; }
+        </style>
+      </head>
+      <body>
 
-            <!-- FORM -->
-            <div id="tab-form" class="container">
-              <div class="fiche-badge" id="fiche-number-badge">FICHE N° 000001</div>
-
-              <div class="card">
-                <div class="card-title">👨‍🔧 <span data-i18n="sec_tech">Technicien</span></div>
-                <div class="form-group">
-                  <label data-i18n="tech_name">Nom du technicien *</label>
-                  <input type="text" id="tech_name" placeholder="Nom du technicien">
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-title">👤 <span data-i18n="sec_client">Informations Client</span></div>
-                <div class="form-group">
-                  <label data-i18n="client_name">Nom et Prénom *</label>
-                  <input type="text" id="client_name" placeholder="Nom complet">
-                </div>
-                <div class="form-group">
-                  <label data-i18n="client_addr">Adresse *</label>
-                  <input type="text" id="client_addr" placeholder="Adresse complète">
-                </div>
-                <div class="form-group">
-                  <label data-i18n="client_phone">Numéro de téléphone *</label>
-                  <input type="tel" id="client_phone" placeholder="05 / 06 / 07...">
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-title">🔧 <span data-i18n="sec_appliance">Informations Appareil</span></div>
-                <div class="form-group">
-                  <label data-i18n="app_type">Type d'appareil *</label>
-                  <select id="app_type">
-                    <option value="" disabled selected data-i18n="select_app">-- Sélectionner un appareil --</option>
-                    <option value="Chauffe-eau">Chauffe-eau</option>
-                    <option value="Chauffe-eau smart">Chauffe-eau smart</option>
-                    <option value="Chaudière">Chaudière</option>
-                    <option value="Pompe">Pompe</option>
-                    <option value="Cumulus">Cumulus</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label data-i18n="app_serial">Numéro de série *</label>
-                  <input type="text" id="app_serial" placeholder="N° de série">
-                </div>
-                <div class="form-group">
-                  <label data-i18n="app_desc">Description de la panne *</label>
-                  <textarea id="app_desc" rows="2" placeholder="Description..."></textarea>
-                </div>
-                <div class="form-group">
-                  <label data-i18n="app_parts">Pièces de rechange utilisées *</label>
-                  <textarea id="app_parts" rows="2" placeholder="Pièces (ou 'Aucune')"></textarea>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-title">💰 <span data-i18n="sec_cost">Coûts</span></div>
-                <div class="form-group">
-                  <label data-i18n="cost_labor">Prix de réparation (DA) *</label>
-                  <input type="number" id="cost_labor" value="0" min="0" oninput="calcTotal()">
-                </div>
-                <div class="form-group">
-                  <label data-i18n="cost_parts">Prix des pièces de rechange (DA) *</label>
-                  <input type="number" id="cost_parts" value="0" min="0" oninput="calcTotal()">
-                </div>
-                <div class="total-box">
-                  <div style="font-size:0.85rem; font-weight:bold; color:#4B5563;" data-i18n="total_amount">MONTANT TOTAL</div>
-                  <div class="total-amount" id="cost_total">0.00 DA</div>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-title">📅 <span data-i18n="sec_date">Date & Signature</span></div>
-                <div class="form-group">
-                  <label data-i18n="rep_date">Date de réparation *</label>
-                  <input type="date" id="rep_date">
-                </div>
-                <div class="form-group" style="margin-top:10px;">
-                  <label data-i18n="tech_sig">Signature du technicien *</label>
-                  <canvas id="sig-canvas"></canvas>
-                  <button class="sig-clear" onclick="clearSignature()" data-i18n="clear_sig">Effacer</button>
-                  <div style="clear:both;"></div>
-                </div>
-              </div>
-
-              <button class="btn btn-orange" onclick="handleSave(false)">
-                💾 <span data-i18n="btn_save">Enregistrer la fiche</span>
-              </button>
-              <button class="btn btn-whatsapp" onclick="handleSave(true)">
-                🟢 <span data-i18n="btn_whatsapp">Envoyer via WhatsApp</span>
-              </button>
+        <header>
+          <div class="logo-box">
+            <img src="logo.png" alt="ENERGICAL" onerror="this.style.display='none'">
+            <div>
+              <div class="brand-text">ENERGICAL</div>
+              <div class="brand-sub">Beyond Your Dreams</div>
             </div>
+          </div>
+          <button class="lang-btn" id="lang-toggle" onclick="toggleLanguage()">العربية 🇩🇿</button>
+        </header>
 
-            <!-- MES FICHES -->
-            <div id="tab-list" class="container" style="display:none;">
-              <input type="text" id="search-input" placeholder="🔍 Rechercher..." oninput="renderFichesList()" style="margin-bottom:12px;">
-              <div id="fiches-container"></div>
+        <!-- FORM -->
+        <div id="tab-form" class="container">
+          <div class="fiche-badge" id="fiche-number-badge">FICHE N° 000001</div>
+
+          <div class="card">
+            <div class="card-title">👨‍🔧 <span data-i18n="sec_tech">Technicien</span></div>
+            <div class="form-group">
+              <label data-i18n="tech_name">Nom du technicien *</label>
+              <input type="text" id="tech_name" placeholder="Nom du technicien">
             </div>
+          </div>
 
-            <nav class="nav-bar">
-              <div class="nav-item active" id="nav-btn-form" onclick="switchTab('form')">
-                <span style="font-size:1.2rem;">➕</span>
-                <span data-i18n="nav_new">Nouvelle</span>
-              </div>
-              <div class="nav-item" id="nav-btn-list" onclick="switchTab('list')">
-                <span style="font-size:1.2rem;">📂</span>
-                <span data-i18n="nav_saved">Mes fiches</span>
-              </div>
-            </nav>
+          <div class="card">
+            <div class="card-title">👤 <span data-i18n="sec_client">Informations Client</span></div>
+            <div class="form-group">
+              <label data-i18n="client_name">Nom et Prénom *</label>
+              <input type="text" id="client_name" placeholder="Nom complet">
+            </div>
+            <div class="form-group">
+              <label data-i18n="client_addr">Adresse *</label>
+              <input type="text" id="client_addr" placeholder="Adresse complète">
+            </div>
+            <div class="form-group">
+              <label data-i18n="client_phone">Numéro de téléphone *</label>
+              <input type="tel" id="client_phone" placeholder="05 / 06 / 07...">
+            </div>
+          </div>
 
-            <script>
-              let currentLang = 'fr';
-              let isSigned = false;
-              let canvas, ctx;
+          <div class="card">
+            <div class="card-title">🔧 <span data-i18n="sec_appliance">Informations Appareil</span></div>
+            <div class="form-group">
+              <label data-i18n="app_type">Type d'appareil *</label>
+              <select id="app_type">
+                <option value="" disabled selected data-i18n="select_app">-- Sélectionner un appareil --</option>
+                <option value="Chauffe-eau">Chauffe-eau</option>
+                <option value="Chauffe-eau smart">Chauffe-eau smart</option>
+                <option value="Chaudière">Chaudière</option>
+                <option value="Pompe">Pompe</option>
+                <option value="Cumulus">Cumulus</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label data-i18n="app_serial">Numéro de série *</label>
+              <input type="text" id="app_serial" placeholder="N° de série">
+            </div>
+            <div class="form-group">
+              <label data-i18n="app_desc">Description de la panne *</label>
+              <textarea id="app_desc" rows="2" placeholder="Description..."></textarea>
+            </div>
+            <div class="form-group">
+              <label data-i18n="app_parts">Pièces de rechange utilisées *</label>
+              <textarea id="app_parts" rows="2" placeholder="Pièces (ou 'Aucune')"></textarea>
+            </div>
+          </div>
 
-              const i18n = {
-                fr: {
-                  sec_tech: "Technicien", tech_name: "Nom du technicien *",
-                  sec_client: "Informations Client", client_name: "Nom et Prénom *",
-                  client_addr: "Adresse *", client_phone: "Numéro de téléphone *",
-                  sec_appliance: "Informations Appareil", app_type: "Type d'appareil *",
-                  select_app: "-- Sélectionner un appareil --", app_serial: "Numéro de série *",
-                  app_desc: "Description de la panne *", app_parts: "Pièces de rechange utilisées *",
-                  sec_cost: "Coût de la réparation", cost_labor: "Prix de réparation (DA) *",
-                  cost_parts: "Prix des pièces de rechange (DA) *", total_amount: "MONTANT TOTAL",
-                  sec_date: "Date & Signature", rep_date: "Date de réparation *",
-                  tech_sig: "Signature du technicien *", clear_sig: "Effacer",
-                  btn_save: "Enregistrer la fiche", btn_whatsapp: "Envoyer via WhatsApp",
-                  nav_new: "Nouvelle", nav_saved: "Mes fiches",
-                  err_missing: "Veuillez remplir toutes les cases obligatoires et signer !",
-                  saved_ok: "Fiche enregistrée avec succès !", confirm_del: "Supprimer cette fiche ?"
-                },
-                ar: {
-                  sec_tech: "معلومات التقني", tech_name: "اسم التقني *",
-                  sec_client: "معلومات الزبون", client_name: "الاسم واللقب *",
-                  client_addr: "العنوان *", client_phone: "رقم الهاتف *",
-                  sec_appliance: "معلومات الجهاز", app_type: "نوع الجهاز *",
-                  select_app: "-- اختر نوع الجهاز --", app_serial: "الرقم التسلسلي *",
-                  app_desc: "وصف العطب *", app_parts: "قطع الغيار المستعملة *",
-                  sec_cost: "تكاليف الصيانة", cost_labor: "ثمن التصليح (DA) *",
-                  cost_parts: "ثمن قطع الغيار (DA) *", total_amount: "المبلغ الإجمالي",
-                  sec_date: "التاريخ والإمضاء", rep_date: "تاريخ الإصلاح *",
-                  tech_sig: "إمضاء التقني *", clear_sig: "مسح الإمضاء",
-                  btn_save: "حفظ البطاقة", btn_whatsapp: "إرسال عبر واتساب",
-                  nav_new: "بطاقة جديدة", nav_saved: "بطاقاتي",
-                  err_missing: "يرجى ملء جميع الخانات الإجبارية وإضافة الإمضاء!",
-                  saved_ok: "تم حفظ البطاقة بنجاح!", confirm_del: "هل تريد حذف هذه البطاقة؟"
-                }
-              };
+          <div class="card">
+            <div class="card-title">💰 <span data-i18n="sec_cost">Coûts</span></div>
+            <div class="form-group">
+              <label data-i18n="cost_labor">Prix de réparation (DA) *</label>
+              <input type="number" id="cost_labor" value="0" min="0" oninput="calcTotal()">
+            </div>
+            <div class="form-group">
+              <label data-i18n="cost_parts">Prix des pièces de rechange (DA) *</label>
+              <input type="number" id="cost_parts" value="0" min="0" oninput="calcTotal()">
+            </div>
+            <div class="total-box">
+              <div style="font-size:0.85rem; font-weight:bold; color:#4B5563;" data-i18n="total_amount">MONTANT TOTAL</div>
+              <div class="total-amount" id="cost_total">0.00 DA</div>
+            </div>
+          </div>
 
-              function initCanvas() {
-                canvas = document.getElementById('sig-canvas');
-                ctx = canvas.getContext('2d');
-                canvas.width = canvas.offsetWidth;
-                canvas.height = canvas.offsetHeight;
-                ctx.lineWidth = 2.5;
-                ctx.lineCap = 'round';
-                ctx.strokeStyle = '#111827';
+          <div class="card">
+            <div class="card-title">📅 <span data-i18n="sec_date">Date & Signature</span></div>
+            <div class="form-group">
+              <label data-i18n="rep_date">Date de réparation *</label>
+              <input type="date" id="rep_date">
+            </div>
+            <div class="form-group" style="margin-top:10px;">
+              <label data-i18n="tech_sig">Signature du technicien *</label>
+              <canvas id="sig-canvas"></canvas>
+              <button class="sig-clear" onclick="clearSignature()" data-i18n="clear_sig">Effacer</button>
+              <div style="clear:both;"></div>
+            </div>
+          </div>
 
-                let drawing = false;
-                function start(e) { drawing = true; isSigned = true; draw(e); }
-                function end() { drawing = false; ctx.beginPath(); }
-                function draw(e) {
-                  if (!drawing) return;
-                  e.preventDefault();
-                  const rect = canvas.getBoundingClientRect();
-                  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                  ctx.lineTo(clientX - rect.left, clientY - rect.top);
-                  ctx.stroke();
-                  ctx.beginPath();
-                  ctx.moveTo(clientX - rect.left, clientY - rect.top);
-                }
+          <button class="btn btn-orange" onclick="handleSave(false)">
+            💾 <span data-i18n="btn_save">Enregistrer la fiche</span>
+          </button>
+          <button class="btn btn-whatsapp" onclick="handleSave(true)">
+            🟢 <span data-i18n="btn_whatsapp">Envoyer via WhatsApp</span>
+          </button>
+        </div>
 
-                canvas.addEventListener('mousedown', start);
-                canvas.addEventListener('mouseup', end);
-                canvas.addEventListener('mousemove', draw);
-                canvas.addEventListener('touchstart', start);
-                canvas.addEventListener('touchend', end);
-                canvas.addEventListener('touchmove', draw);
+        <!-- MES FICHES -->
+        <div id="tab-list" class="container" style="display:none;">
+          <input type="text" id="search-input" placeholder="🔍 Rechercher..." oninput="renderFichesList()" style="margin-bottom:12px;">
+          <div id="fiches-container"></div>
+        </div>
+
+        <nav class="nav-bar">
+          <div class="nav-item active" id="nav-btn-form" onclick="switchTab('form')">
+            <span style="font-size:1.2rem;">➕</span>
+            <span data-i18n="nav_new">Nouvelle</span>
+          </div>
+          <div class="nav-item" id="nav-btn-list" onclick="switchTab('list')">
+            <span style="font-size:1.2rem;">📂</span>
+            <span data-i18n="nav_saved">Mes fiches</span>
+          </div>
+        </nav>
+
+        <script>
+          let currentLang = 'fr';
+          let isSigned = false;
+          let canvas, ctx;
+
+          const i18n = {
+            fr: {
+              sec_tech: "Technicien", tech_name: "Nom du technicien *",
+              sec_client: "Informations Client", client_name: "Nom et Prénom *",
+              client_addr: "Adresse *", client_phone: "Numéro de téléphone *",
+              sec_appliance: "Informations Appareil", app_type: "Type d'appareil *",
+              select_app: "-- Sélectionner un appareil --", app_serial: "Numéro de série *",
+              app_desc: "Description de la panne *", app_parts: "Pièces de rechange utilisées *",
+              sec_cost: "Coût de la réparation", cost_labor: "Prix de réparation (DA) *",
+              cost_parts: "Prix des pièces de rechange (DA) *", total_amount: "MONTANT TOTAL",
+              sec_date: "Date & Signature", rep_date: "Date de réparation *",
+              tech_sig: "Signature du technicien *", clear_sig: "Effacer",
+              btn_save: "Enregistrer la fiche", btn_whatsapp: "Envoyer via WhatsApp",
+              nav_new: "Nouvelle", nav_saved: "Mes fiches",
+              err_missing: "Veuillez remplir toutes les cases obligatoires et signer !",
+              saved_ok: "Fiche enregistrée avec succès !", confirm_del: "Supprimer cette fiche ?"
+            },
+            ar: {
+              sec_tech: "معلومات التقني", tech_name: "اسم التقني *",
+              sec_client: "معلومات الزبون", client_name: "الاسم واللقب *",
+              client_addr: "العنوان *", client_phone: "رقم الهاتف *",
+              sec_appliance: "معلومات الجهاز", app_type: "نوع الجهاز *",
+              select_app: "-- اختر نوع الجهاز --", app_serial: "الرقم التسلسلي *",
+              app_desc: "وصف العطب *", app_parts: "قطع الغيار المستعملة *",
+              sec_cost: "تكاليف الصيانة", cost_labor: "ثمن التصليح (DA) *",
+              cost_parts: "ثمن قطع الغيار (DA) *", total_amount: "المبلغ الإجمالي",
+              sec_date: "التاريخ والإمضاء", rep_date: "تاريخ الإصلاح *",
+              tech_sig: "إمضاء التقني *", clear_sig: "مسح الإمضاء",
+              btn_save: "حفظ البطاقة", btn_whatsapp: "إرسال عبر واتساب",
+              nav_new: "بطاقة جديدة", nav_saved: "بطاقاتي",
+              err_missing: "يرجى ملء جميع الخانات الإجبارية وإضافة الإمضاء!",
+              saved_ok: "تم حفظ البطاقة بنجاح!", confirm_del: "هل تريد حذف هذه البطاقة؟"
+            }
+          };
+
+          function initCanvas() {
+            canvas = document.getElementById('sig-canvas');
+            ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#111827';
+
+            let drawing = false;
+            function start(e) { drawing = true; isSigned = true; draw(e); }
+            function end() { drawing = false; ctx.beginPath(); }
+            function draw(e) {
+              if (!drawing) return;
+              e.preventDefault();
+              const rect = canvas.getBoundingClientRect();
+              const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+              const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+              ctx.lineTo(clientX - rect.left, clientY - rect.top);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.moveTo(clientX - rect.left, clientY - rect.top);
+            }
+
+            canvas.addEventListener('mousedown', start);
+            canvas.addEventListener('mouseup', end);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('touchstart', start);
+            canvas.addEventListener('touchend', end);
+            canvas.addEventListener('touchmove', draw);
+          }
+
+          function clearSignature() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            isSigned = false;
+          }
+
+          function calcTotal() {
+            const labor = parseFloat(document.getElementById('cost_labor').value) || 0;
+            const parts = parseFloat(document.getElementById('cost_parts').value) || 0;
+            document.getElementById('cost_total').innerText = (labor + parts).toFixed(2) + " DA";
+          }
+
+          function getNextFicheNumber() {
+            let current = parseInt(localStorage.getItem('last_fiche_num') || "0") + 1;
+            return String(current).padStart(6, '0');
+          }
+
+          function updateBadge() {
+            document.getElementById('fiche-number-badge').innerText = (currentLang === 'ar' ? 'بطاقة رقم ' : 'FICHE N° ') + getNextFicheNumber();
+          }
+
+          function toggleLanguage() {
+            currentLang = currentLang === 'fr' ? 'ar' : 'fr';
+            document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+            document.documentElement.lang = currentLang;
+            document.getElementById('lang-toggle').innerText = currentLang === 'fr' ? 'العربية 🇩🇿' : 'Français 🇫🇷';
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+              const key = el.getAttribute('data-i18n');
+              if (i18n[currentLang][key]) el.innerText = i18n[currentLang][key];
+            });
+            updateBadge();
+          }
+
+          function switchTab(tab) {
+            document.getElementById('tab-form').style.display = tab === 'form' ? 'block' : 'none';
+            document.getElementById('tab-list').style.display = tab === 'list' ? 'block' : 'none';
+            document.getElementById('nav-btn-form').classList.toggle('active', tab === 'form');
+            document.getElementById('nav-btn-list').classList.toggle('active', tab === 'list');
+            if (tab === 'list') renderFichesList();
+          }
+
+          function validateForm() {
+            const requiredIds = ['tech_name', 'client_name', 'client_addr', 'client_phone', 'app_type', 'app_serial', 'app_desc', 'app_parts', 'cost_labor', 'cost_parts', 'rep_date'];
+            let isValid = true;
+
+            requiredIds.forEach(id => {
+              const el = document.getElementById(id);
+              if (!el.value || el.value.trim() === '') {
+                el.classList.add('is-invalid');
+                isValid = false;
+              } else {
+                el.classList.remove('is-invalid');
               }
+            });
 
-              function clearSignature() {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                isSigned = false;
+            if (!isSigned) {
+              canvas.style.borderColor = 'red';
+              isValid = false;
+            } else {
+              canvas.style.borderColor = '#9CA3AF';
+            }
+
+            if (!isValid) {
+              if (window.Android) {
+                Android.showToast(i18n[currentLang].err_missing);
+              } else {
+                alert(i18n[currentLang].err_missing);
               }
+            }
+            return isValid;
+          }
 
-              function calcTotal() {
-                const labor = parseFloat(document.getElementById('cost_labor').value) || 0;
-                const parts = parseFloat(document.getElementById('cost_parts').value) || 0;
-                document.getElementById('cost_total').innerText = (labor + parts).toFixed(2) + " DA";
+          function handleSave(sendWhatsApp) {
+            if (!validateForm()) return;
+
+            const fiche = {
+              id: getNextFicheNumber(),
+              tech: document.getElementById('tech_name').value.trim(),
+              client: document.getElementById('client_name').value.trim(),
+              addr: document.getElementById('client_addr').value.trim(),
+              phone: document.getElementById('client_phone').value.trim(),
+              appType: document.getElementById('app_type').value,
+              serial: document.getElementById('app_serial').value.trim(),
+              desc: document.getElementById('app_desc').value.trim(),
+              parts: document.getElementById('app_parts').value.trim(),
+              labor: parseFloat(document.getElementById('cost_labor').value) || 0,
+              partsCost: parseFloat(document.getElementById('cost_parts').value) || 0,
+              date: document.getElementById('rep_date').value,
+              signature: canvas.toDataURL('image/png')
+            };
+
+            let fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+            fiches.unshift(fiche);
+            localStorage.setItem('energical_fiches', JSON.stringify(fiches));
+            localStorage.setItem('last_fiche_num', parseInt(fiche.id));
+            localStorage.setItem('last_tech_name', fiche.tech);
+
+            const base64Pdf = generatePDF(fiche);
+
+            if (window.Android) {
+              Android.showToast(i18n[currentLang].saved_ok);
+              if (sendWhatsApp) {
+                Android.shareToWhatsApp(base64Pdf, "ENERGICAL_SAV_" + fiche.id + ".pdf", fiche.phone);
               }
+            }
 
-              function getNextFicheNumber() {
-                let current = parseInt(localStorage.getItem('last_fiche_num') || "0") + 1;
-                return String(current).padStart(6, '0');
-              }
+            clearSignature();
+            document.getElementById('client_name').value = '';
+            document.getElementById('client_addr').value = '';
+            document.getElementById('client_phone').value = '';
+            document.getElementById('app_type').value = '';
+            document.getElementById('app_serial').value = '';
+            document.getElementById('app_desc').value = '';
+            document.getElementById('app_parts').value = '';
+            document.getElementById('cost_labor').value = '0';
+            document.getElementById('cost_parts').value = '0';
+            calcTotal();
+            updateBadge();
 
-              function updateBadge() {
-                document.getElementById('fiche-number-badge').innerText = (currentLang === 'ar' ? 'بطاقة رقم ' : 'FICHE N° ') + getNextFicheNumber();
-              }
+            if (!sendWhatsApp) switchTab('list');
+          }
 
-              function toggleLanguage() {
-                currentLang = currentLang === 'fr' ? 'ar' : 'fr';
-                document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
-                document.documentElement.lang = currentLang;
-                document.getElementById('lang-toggle').innerText = currentLang === 'fr' ? 'العربية 🇩🇿' : 'Français 🇫🇷';
+          function generatePDF(fiche) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ format: 'a4', unit: 'mm' });
 
-                document.querySelectorAll('[data-i18n]').forEach(el => {
-                  const key = el.getAttribute('data-i18n');
-                  if (i18n[currentLang][key]) el.innerText = i18n[currentLang][key];
-                });
-                updateBadge();
-              }
+            doc.setFillColor(255, 92, 0);
+            doc.rect(0, 0, 210, 18, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(14);
+            doc.setFont(undefined, 'bold');
+            doc.text("ENERGICAL - SERVICE MAINTENANCE (SAV)", 105, 12, { align: 'center' });
 
-              function switchTab(tab) {
-                document.getElementById('tab-form').style.display = tab === 'form' ? 'block' : 'none';
-                document.getElementById('tab-list').style.display = tab === 'list' ? 'block' : 'none';
-                document.getElementById('nav-btn-form').classList.toggle('active', tab === 'form');
-                document.getElementById('nav-btn-list').classList.toggle('active', tab === 'list');
-                if (tab === 'list') renderFichesList();
-              }
+            doc.setTextColor(55, 65, 81);
+            doc.setFontSize(11);
+            doc.text("FICHE N°: " + fiche.id, 15, 28);
+            doc.text("Date: " + fiche.date, 150, 28);
+            doc.text("Technicien: " + fiche.tech, 15, 36);
 
-              function validateForm() {
-                const requiredIds = ['tech_name', 'client_name', 'client_addr', 'client_phone', 'app_type', 'app_serial', 'app_desc', 'app_parts', 'cost_labor', 'cost_parts', 'rep_date'];
-                let isValid = true;
+            doc.setDrawColor(255, 92, 0);
+            doc.setLineWidth(0.8);
+            doc.line(15, 40, 195, 40);
 
-                requiredIds.forEach(id => {
-                  const el = document.getElementById(id);
-                  if (!el.value || el.value.trim() === '') {
-                    el.classList.add('is-invalid');
-                    isValid = false;
-                  } else {
-                    el.classList.remove('is-invalid');
-                  }
-                });
+            doc.setFillColor(243, 244, 246);
+            doc.rect(15, 44, 180, 28, 'F');
+            doc.setFont(undefined, 'bold');
+            doc.text("INFORMATIONS CLIENT", 20, 50);
+            doc.setFont(undefined, 'normal');
+            doc.text("Nom & Prénom: " + fiche.client, 20, 58);
+            doc.text("Téléphone: " + fiche.phone, 120, 58);
+            doc.text("Adresse: " + fiche.addr, 20, 66);
 
-                if (!isSigned) {
-                  canvas.style.borderColor = 'red';
-                  isValid = false;
-                } else {
-                  canvas.style.borderColor = '#9CA3AF';
-                }
+            doc.setFillColor(243, 244, 246);
+            doc.rect(15, 76, 180, 54, 'F');
+            doc.setFont(undefined, 'bold');
+            doc.text("INFORMATIONS DE L'APPAREIL", 20, 82);
+            doc.setFont(undefined, 'normal');
+            doc.text("Type d'appareil: " + fiche.appType, 20, 90);
+            doc.text("N° de Série: " + fiche.serial, 120, 90);
+            doc.text("Description de la panne: " + fiche.desc, 20, 100, { maxWidth: 170 });
+            doc.text("Pièces de rechange: " + fiche.parts, 20, 116, { maxWidth: 170 });
 
-                if (!isValid) {
-                  if (window.Android) {
-                    Android.showToast(i18n[currentLang].err_missing);
-                  } else {
-                    alert(i18n[currentLang].err_missing);
-                  }
-                }
-                return isValid;
-              }
+            const total = (fiche.labor + fiche.partsCost).toFixed(2);
+            doc.rect(15, 134, 180, 32);
+            doc.line(15, 142, 195, 142);
+            doc.setFont(undefined, 'bold');
+            doc.text("DESIGNATION", 20, 140);
+            doc.text("MONTANT (DA)", 150, 140);
+            doc.setFont(undefined, 'normal');
+            doc.text("Main d'œuvre / Réparation", 20, 148);
+            doc.text(fiche.labor.toFixed(2) + " DA", 150, 148);
+            doc.text("Pièces de rechange", 20, 156);
+            doc.text(fiche.partsCost.toFixed(2) + " DA", 150, 156);
+            doc.line(15, 158, 195, 158);
+            doc.setFont(undefined, 'bold');
+            doc.setTextColor(255, 92, 0);
+            doc.text("TOTAL:", 20, 163);
+            doc.text(total + " DA", 150, 163);
 
-              function handleSave(sendWhatsApp) {
-                if (!validateForm()) return;
+            doc.setTextColor(55, 65, 81);
+            doc.setFont(undefined, 'bold');
+            doc.text("Signature du Technicien:", 130, 180);
+            if (fiche.signature) {
+              doc.addImage(fiche.signature, 'PNG', 130, 184, 50, 25);
+            }
 
-                const fiche = {
-                  id: getNextFicheNumber(),
-                  tech: document.getElementById('tech_name').value.trim(),
-                  client: document.getElementById('client_name').value.trim(),
-                  addr: document.getElementById('client_addr').value.trim(),
-                  phone: document.getElementById('client_phone').value.trim(),
-                  appType: document.getElementById('app_type').value,
-                  serial: document.getElementById('app_serial').value.trim(),
-                  desc: document.getElementById('app_desc').value.trim(),
-                  parts: document.getElementById('app_parts').value.trim(),
-                  labor: parseFloat(document.getElementById('cost_labor').value) || 0,
-                  partsCost: parseFloat(document.getElementById('cost_parts').value) || 0,
-                  date: document.getElementById('rep_date').value,
-                  signature: canvas.toDataURL('image/png')
-                };
+            return doc.output('datauristring');
+          }
 
-                let fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
-                fiches.unshift(fiche);
-                localStorage.setItem('energical_fiches', JSON.stringify(fiches));
-                localStorage.setItem('last_fiche_num', parseInt(fiche.id));
-                localStorage.setItem('last_tech_name', fiche.tech);
+          function renderFichesList() {
+            const query = (document.getElementById('search-input').value || '').toLowerCase();
+            const fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+            const container = document.getElementById('fiches-container');
+            container.innerHTML = '';
 
-                const base64Pdf = generatePDF(fiche);
+            const filtered = fiches.filter(f => 
+              f.id.includes(query) ||
+              f.client.toLowerCase().includes(query) ||
+              f.phone.includes(query) ||
+              f.serial.toLowerCase().includes(query)
+            );
 
-                if (window.Android) {
-                  Android.showToast(i18n[currentLang].saved_ok);
-                  if (sendWhatsApp) {
-                    Android.shareToWhatsApp(base64Pdf, "ENERGICAL_SAV_" + fiche.id + ".pdf", fiche.phone);
-                  }
-                }
+            if (filtered.length === 0) {
+              container.innerHTML = `<div style="text-align:center; padding:30px; color:#9CA3AF;">Aucune fiche trouvée</div>`;
+              return;
+            }
 
-                clearSignature();
-                document.getElementById('client_name').value = '';
-                document.getElementById('client_addr').value = '';
-                document.getElementById('client_phone').value = '';
-                document.getElementById('app_type').value = '';
-                document.getElementById('app_serial').value = '';
-                document.getElementById('app_desc').value = '';
-                document.getElementById('app_parts').value = '';
-                document.getElementById('cost_labor').value = '0';
-                document.getElementById('cost_parts').value = '0';
-                calcTotal();
-                updateBadge();
+            filtered.forEach(f => {
+              const total = (f.labor + f.partsCost).toFixed(2);
+              const div = document.createElement('div');
+              div.className = 'fiche-item';
+              div.innerHTML = `
+                <div class="fiche-header">
+                  <span>🟧 N° ${f.id} - ${f.client}</span>
+                  <span style="color:var(--orange);">${total} DA</span>
+                </div>
+                <div style="font-size:0.85rem; color:#6B7280;">
+                  <div>🔧 ${f.appType} (${f.serial})</div>
+                  <div>📞 ${f.phone} | 📅 ${f.date}</div>
+                </div>
+                <div class="fiche-actions">
+                  <button class="btn-sm btn-sm-wa" onclick="reSendWhatsApp('${f.id}')">🟢 WhatsApp</button>
+                  <button class="btn-sm btn-sm-del" onclick="deleteFiche('${f.id}')">🗑️</button>
+                </div>
+              `;
+              container.appendChild(div);
+            });
+          }
 
-                if (!sendWhatsApp) switchTab('list');
-              }
+          function reSendWhatsApp(id) {
+            const fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+            const fiche = fiches.find(f => f.id === id);
+            if (fiche && window.Android) {
+              const pdf = generatePDF(fiche);
+              Android.shareToWhatsApp(pdf, "ENERGICAL_SAV_" + fiche.id + ".pdf", fiche.phone);
+            }
+          }
 
-              function generatePDF(fiche) {
-                const { jsPDF } = window.jspdf;
-                const doc = new jsPDF({ format: 'a4', unit: 'mm' });
+          function deleteFiche(id) {
+            if (confirm(i18n[currentLang].confirm_del)) {
+              let fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+              fiches = fiches.filter(f => f.id !== id);
+              localStorage.setItem('energical_fiches', JSON.stringify(fiches));
+              renderFichesList();
+            }
+          }
 
-                doc.setFillColor(255, 92, 0);
-                doc.rect(0, 0, 210, 18, 'F');
-                doc.setTextColor(255, 255, 255);
-                doc.setFontSize(14);
-                doc.setFont(undefined, 'bold');
-                doc.text("ENERGICAL - SERVICE MAINTENANCE (SAV)", 105, 12, { align: 'center' });
+          window.onload = function() {
+            initCanvas();
+            document.getElementById('rep_date').value = new Date().toISOString().split('T')[0];
+            const savedTech = localStorage.getItem('last_tech_name');
+            if (savedTech) document.getElementById('tech_name').value = savedTech;
+            updateBadge();
+          };
+        </script>
+      </body>
+      </html>
+      EOF
 
-                doc.setTextColor(55, 65, 81);
-                doc.setFontSize(11);
-                doc.text("FICHE N°: " + fiche.id, 15, 28);
-                doc.text("Date: " + fiche.date, 150, 28);
-                doc.text("Technicien: " + fiche.tech, 15, 36);
+  - name: Build APK with Gradle
+    run: |
+      gradle assembleDebug --no-daemon --stacktrace
 
-                doc.setDrawColor(255, 92, 0);
-                doc.setLineWidth(0.8);
-                doc.line(15, 40, 195, 40);
-
-                doc.setFillColor(243, 244, 246);
-                doc.rect(15, 44, 180, 28, 'F');
-                doc.setFont(undefined, 'bold');
-                doc.text("INFORMATIONS CLIENT", 20, 50);
-                doc.setFont(undefined, 'normal');
-                doc.text("Nom & Prénom: " + fiche.client, 20, 58);
-                doc.text("Téléphone: " + fiche.phone, 120, 58);
-                doc.text("Adresse: " + fiche.addr, 20, 66);
-
-                doc.setFillColor(243, 244, 246);
-                doc.rect(15, 76, 180, 54, 'F');
-                doc.setFont(undefined, 'bold');
-                doc.text("INFORMATIONS DE L'APPAREIL", 20, 82);
-                doc.setFont(undefined, 'normal');
-                doc.text("Type d'appareil: " + fiche.appType, 20, 90);
-                doc.text("N° de Série: " + fiche.serial, 120, 90);
-                doc.text("Description de la panne: " + fiche.desc, 20, 100, { maxWidth: 170 });
-                doc.text("Pièces de rechange: " + fiche.parts, 20, 116, { maxWidth: 170 });
-
-                const total = (fiche.labor + fiche.partsCost).toFixed(2);
-                doc.rect(15, 134, 180, 32);
-                doc.line(15, 142, 195, 142);
-                doc.setFont(undefined, 'bold');
-                doc.text("DESIGNATION", 20, 140);
-                doc.text("MONTANT (DA)", 150, 140);
-                doc.setFont(undefined, 'normal');
-                doc.text("Main d'œuvre / Réparation", 20, 148);
-                doc.text(fiche.labor.toFixed(2) + " DA", 150, 148);
-                doc.text("Pièces de rechange", 20, 156);
-                doc.text(fiche.partsCost.toFixed(2) + " DA", 150, 156);
-                doc.line(15, 158, 195, 158);
-                doc.setFont(undefined, 'bold');
-                doc.setTextColor(255, 92, 0);
-                doc.text("TOTAL:", 20, 163);
-                doc.text(total + " DA", 150, 163);
-
-                doc.setTextColor(55, 65, 81);
-                doc.setFont(undefined, 'bold');
-                doc.text("Signature du Technicien:", 130, 180);
-                if (fiche.signature) {
-                  doc.addImage(fiche.signature, 'PNG', 130, 184, 50, 25);
-                }
-
-                return doc.output('datauristring');
-              }
-
-              function renderFichesList() {
-                const query = (document.getElementById('search-input').value || '').toLowerCase();
-                const fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
-                const container = document.getElementById('fiches-container');
-                container.innerHTML = '';
-
-                const filtered = fiches.filter(f => 
-                  f.id.includes(query) ||
-                  f.client.toLowerCase().includes(query) ||
-                  f.phone.includes(query) ||
-                  f.serial.toLowerCase().includes(query)
-                );
-
-                if (filtered.length === 0) {
-                  container.innerHTML = `<div style="text-align:center; padding:30px; color:#9CA3AF;">Aucune fiche trouvée</div>`;
-                  return;
-                }
-
-                filtered.forEach(f => {
-                  const total = (f.labor + f.partsCost).toFixed(2);
-                  const div = document.createElement('div');
-                  div.className = 'fiche-item';
-                  div.innerHTML = `
-                    <div class="fiche-header">
-                      <span>🟧 N° ${f.id} - ${f.client}</span>
-                      <span style="color:var(--orange);">${total} DA</span>
-                    </div>
-                    <div style="font-size:0.85rem; color:#6B7280;">
-                      <div>🔧 ${f.appType} (${f.serial})</div>
-                      <div>📞 ${f.phone} | 📅 ${f.date}</div>
-                    </div>
-                    <div class="fiche-actions">
-                      <button class="btn-sm btn-sm-wa" onclick="reSendWhatsApp('${f.id}')">🟢 WhatsApp</button>
-                      <button class="btn-sm btn-sm-del" onclick="deleteFiche('${f.id}')">🗑️</button>
-                    </div>
-                  `;
-                  container.appendChild(div);
-                });
-              }
-
-              function reSendWhatsApp(id) {
-                const fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
-                const fiche = fiches.find(f => f.id === id);
-                if (fiche && window.Android) {
-                  const pdf = generatePDF(fiche);
-                  Android.shareToWhatsApp(pdf, "ENERGICAL_SAV_" + fiche.id + ".pdf", fiche.phone);
-                }
-              }
-
-              function deleteFiche(id) {
-                if (confirm(i18n[currentLang].confirm_del)) {
-                  let fiches = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
-                  fiches = fiches.filter(f => f.id !== id);
-                  localStorage.setItem('energical_fiches', JSON.stringify(fiches));
-                  renderFichesList();
-                }
-              }
-
-              window.onload = function() {
-                initCanvas();
-                document.getElementById('rep_date').value = new Date().toISOString().split('T')[0];
-                const savedTech = localStorage.getItem('last_tech_name');
-                if (savedTech) document.getElementById('tech_name').value = savedTech;
-                updateBadge();
-              };
-            </script>
-          </body>
-          </html>
-          EOF
-
-      - name: Build APK with Gradle
-        run: |
-          gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ENERGICAL_SAV_APK
-          path: app/build/outputs/apk/debug/*.apk
+  - name: Upload APK Artifact
+    uses: actions/upload-artifact@v4
+    with:
+      name: ENERGICAL_SAV_APK
+      path: app/build/outputs/apk/debug/*.apk
