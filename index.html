@@ -4,23 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>ENERGICAL SAV</title>
+  
+  <!-- أيقونة الشعار للشاشة الرئيسية -->
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+
   <!-- مكتبة إنشاء PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
   <style>
     :root {
       --orange: #FF5C00;
       --orange-dark: #E05200;
-      --gray-bg: #F3F4F6;
-      --gray-card: #FFFFFF;
-      --text-dark: #374151;
-      --border: #D1D5DB;
+      --gray-bg: #F8FAFC;       /* خلفية التطبيق: رمادي فاتح عصري ونظيف */
+      --gray-card: #FFFFFF;     /* لون البطاقات: أبيض ناصع */
+      --text-dark: #1E293B;
+      --border: #CBD5E1;
       --green-wa: #25D366;
       --red-err: #EF4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background-color: var(--gray-bg); color: var(--text-dark); padding-bottom: 75px; }
     
-    /* الشريط العلوي */
     header {
       background: #FFFFFF;
       border-bottom: 3px solid var(--orange);
@@ -36,7 +41,7 @@
     .logo-box { display: flex; align-items: center; gap: 8px; }
     .logo-box img { height: 42px; max-width: 140px; object-fit: contain; }
     .brand-title { font-size: 1.15rem; font-weight: 800; color: var(--orange); line-height: 1.1; }
-    .brand-sub { font-size: 0.68rem; color: #6B7280; font-style: italic; }
+    .brand-sub { font-size: 0.68rem; color: #64748B; font-style: italic; }
     .lang-btn {
       background: #FFF0E6;
       border: 1px solid var(--orange);
@@ -54,7 +59,7 @@
       border-radius: 12px;
       padding: 14px;
       margin-bottom: 12px;
-      border: 1px solid #E5E7EB;
+      border: 1px solid #E2E8F0;
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
     .card-title {
@@ -65,7 +70,7 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      border-bottom: 1px solid #F3F4F6;
+      border-bottom: 1px solid #F1F5F9;
       padding-bottom: 5px;
     }
     .fiche-badge {
@@ -80,14 +85,14 @@
     }
 
     .form-group { margin-bottom: 10px; }
-    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #4B5563; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #475569; }
     input, select, textarea {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.95rem;
-      background: #FAFAFA;
+      background: #F8FAFC;
     }
     input:focus, select:focus, textarea:focus {
       border-color: var(--orange);
@@ -107,17 +112,16 @@
     }
     .total-val { font-size: 1.35rem; font-weight: 800; color: var(--orange); }
 
-    /* لوحة الإمضاء */
     #sig-canvas {
       width: 100%;
       height: 130px;
-      border: 1px dashed #9CA3AF;
+      border: 1px dashed #94A3B8;
       border-radius: 8px;
       background: #FFFFFF;
       touch-action: none;
     }
     .sig-btn-clear {
-      background: #E5E7EB;
+      background: #E2E8F0;
       border: none;
       padding: 5px 12px;
       border-radius: 6px;
@@ -128,7 +132,6 @@
       float: right;
     }
 
-    /* الأزرار */
     .btn {
       width: 100%;
       padding: 12px;
@@ -147,7 +150,6 @@
     .btn-orange:active { background: var(--orange-dark); }
     .btn-whatsapp { background: var(--green-wa); color: #FFF; }
 
-    /* شريط التنقل السفلي */
     .nav-bar {
       position: fixed;
       bottom: 0; left: 0; right: 0;
@@ -164,13 +166,12 @@
       align-items: center;
       justify-content: center;
       font-size: 0.75rem;
-      color: #6B7280;
+      color: #64748B;
       cursor: pointer;
       font-weight: 600;
     }
     .nav-item.active { color: var(--orange); border-top: 3px solid var(--orange); }
 
-    /* قائمة البطاقات */
     .fiche-card {
       background: #FFF;
       border-radius: 8px;
@@ -191,7 +192,7 @@
       cursor: pointer;
       text-align: center;
     }
-    .btn-sm-dl { background: #E5E7EB; color: #374151; }
+    .btn-sm-dl { background: #E2E8F0; color: #334155; }
     .btn-sm-wa { background: var(--green-wa); color: #FFF; }
     .btn-sm-del { background: #FEE2E2; color: var(--red-err); max-width: 38px; }
   </style>
@@ -209,7 +210,6 @@
     <button class="lang-btn" id="lang-btn" onclick="toggleLang()">العربية 🇩🇿</button>
   </header>
 
-  <!-- الصفحة 1: ملء البطاقة -->
   <div id="page-form" class="container">
     <div class="fiche-badge" id="fiche-badge">FICHE N° 000001</div>
 
@@ -275,7 +275,7 @@
         <input type="number" id="cost_parts" value="0" min="0" oninput="calcTotal()">
       </div>
       <div class="total-box">
-        <div style="font-size:0.8rem; font-weight:bold; color:#6B7280;" data-i18n="lbl_total">MONTANT TOTAL</div>
+        <div style="font-size:0.8rem; font-weight:bold; color:#64748B;" data-i18n="lbl_total">MONTANT TOTAL</div>
         <div class="total-val" id="cost_total">0.00 DA</div>
       </div>
     </div>
@@ -302,7 +302,6 @@
     </button>
   </div>
 
-  <!-- الصفحة 2: بطاقاتي -->
   <div id="page-list" class="container" style="display:none;">
     <input type="text" id="search-input" placeholder="🔍 Rechercher..." oninput="renderFiches()" style="margin-bottom:10px;">
     <div id="fiches-list"></div>
@@ -451,7 +450,7 @@
         canvas.style.borderColor = 'red';
         valid = false;
       } else {
-        canvas.style.borderColor = '#9CA3AF';
+        canvas.style.borderColor = '#94A3B8';
       }
 
       if (!valid) alert(dict[currentLang].err_fill);
@@ -489,7 +488,6 @@
         await shareFiche(fiche);
       }
 
-      // إعادة تعيين الخانات
       clearSignature();
       ['client_name', 'client_addr', 'client_phone', 'app_type', 'app_serial', 'app_desc', 'app_parts'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('cost_labor').value = '0';
@@ -504,7 +502,6 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ format: 'a4', unit: 'mm' });
 
-      // الشريط البرتقالي
       doc.setFillColor(255, 92, 0);
       doc.rect(0, 0, 210, 18, 'F');
       doc.setTextColor(255, 255, 255);
@@ -512,7 +509,6 @@
       doc.setFont(undefined, 'bold');
       doc.text("ENERGICAL - SERVICE MAINTENANCE (SAV)", 105, 12, { align: 'center' });
 
-      // المعلومات الأساسية
       doc.setTextColor(55, 65, 81);
       doc.setFontSize(11);
       doc.text("FICHE N°: " + fiche.id, 15, 28);
@@ -523,7 +519,6 @@
       doc.setLineWidth(0.8);
       doc.line(15, 40, 195, 40);
 
-      // معلومات الزبون
       doc.setFillColor(243, 244, 246);
       doc.rect(15, 44, 180, 28, 'F');
       doc.setFont(undefined, 'bold');
@@ -533,7 +528,6 @@
       doc.text("Téléphone: " + fiche.phone, 120, 58);
       doc.text("Adresse: " + fiche.addr, 20, 66);
 
-      // معلومات الجهاز
       doc.setFillColor(243, 244, 246);
       doc.rect(15, 76, 180, 54, 'F');
       doc.setFont(undefined, 'bold');
@@ -544,7 +538,6 @@
       doc.text("Description de la panne: " + fiche.desc, 20, 100, { maxWidth: 170 });
       doc.text("Pièces de rechange: " + fiche.parts, 20, 116, { maxWidth: 170 });
 
-      // جدول التكاليف
       const total = (fiche.labor + fiche.partsCost).toFixed(2);
       doc.rect(15, 134, 180, 32);
       doc.line(15, 142, 195, 142);
@@ -562,7 +555,6 @@
       doc.text("TOTAL:", 20, 163);
       doc.text(total + " DA", 150, 163);
 
-      // الإمضاء
       doc.setTextColor(55, 65, 81);
       doc.setFont(undefined, 'bold');
       doc.text("Signature du Technicien:", 130, 180);
@@ -578,11 +570,9 @@
       const pdfBlob = doc.output('blob');
       const file = new File([pdfBlob], `ENERGICAL_SAV_${fiche.id}.pdf`, { type: 'application/pdf' });
 
-      // تحويل الهاتف إلى الصيغة الدولية للجزائر
       let phone = fiche.phone.replace(/[^0-9]/g, '');
       if (phone.startsWith('0')) phone = '213' + phone.substring(1);
 
-      // مشاركة الملف مباشرة عبر واتساب إذا كان المتصفح يدعم ذلك
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
@@ -594,7 +584,6 @@
         } catch (e) {}
       }
 
-      // في حال عدم دعم المتصفح لمشاركة الملف المباشرة: يحمّل الملف ويفتح واتساب الزبون
       doc.save(`ENERGICAL_SAV_${fiche.id}.pdf`);
       const msg = encodeURIComponent(`Bonjour ${fiche.client}, voici votre fiche de maintenance ENERGICAL N° ${fiche.id}`);
       window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
@@ -618,7 +607,7 @@
       const filtered = list.filter(f => f.id.includes(q) || f.client.toLowerCase().includes(q) || f.phone.includes(q) || f.serial.toLowerCase().includes(q));
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:30px; color:#9CA3AF;">Aucune fiche</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:30px; color:#94A3B8;">Aucune fiche</div>`;
         return;
       }
 
@@ -631,7 +620,7 @@
             <span>🟧 N° ${f.id} - ${f.client}</span>
             <span style="color:var(--orange);">${total} DA</span>
           </div>
-          <div style="font-size:0.83rem; color:#6B7280;">
+          <div style="font-size:0.83rem; color:#64748B;">
             <div>🔧 ${f.appType} | SN: ${f.serial}</div>
             <div>📞 ${f.phone} | 📅 ${f.date}</div>
           </div>
