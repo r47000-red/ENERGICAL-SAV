@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>ENERGICAL SAV</title>
+  <!-- مكتبة إنشاء PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --orange: #FF5C00;
+      --orange-dark: #E05200;
+      --gray-bg: #F3F4F6;
+      --gray-card: #FFFFFF;
+      --text-dark: #374151;
+      --border: #D1D5DB;
+      --green-wa: #25D366;
+      --red-err: #EF4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--gray-bg); color: var(--text-dark); padding-bottom: 75px; }
+    
+    /* الشريط العلوي */
+    header {
+      background: #FFFFFF;
+      border-bottom: 3px solid var(--orange);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+    }
+    .logo-box { display: flex; align-items: center; gap: 8px; }
+    .logo-box img { height: 42px; max-width: 140px; object-fit: contain; }
+    .brand-title { font-size: 1.15rem; font-weight: 800; color: var(--orange); line-height: 1.1; }
+    .brand-sub { font-size: 0.68rem; color: #6B7280; font-style: italic; }
+    .lang-btn {
+      background: #FFF0E6;
+      border: 1px solid var(--orange);
+      color: var(--orange);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .container { max-width: 600px; margin: 12px auto; padding: 0 12px; }
+    .card {
+      background: var(--gray-card);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      border: 1px solid #E5E7EB;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--orange);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid #F3F4F6;
+      padding-bottom: 5px;
+    }
+    .fiche-badge {
+      display: inline-block;
+      background: #FFF0E6;
+      color: var(--orange);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 1rem;
+      margin-bottom: 10px;
+    }
+
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #4B5563; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #FAFAFA;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--orange);
+      outline: none;
+      background: #FFFFFF;
+      box-shadow: 0 0 0 2px rgba(255,92,0,0.15);
+    }
+    .is-invalid { border-color: var(--red-err) !important; background: #FEF2F2 !important; }
+
+    .total-box {
+      background: #FFF7ED;
+      border: 1px dashed var(--orange);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .total-val { font-size: 1.35rem; font-weight: 800; color: var(--orange); }
+
+    /* لوحة الإمضاء */
+    #sig-canvas {
+      width: 100%;
+      height: 130px;
+      border: 1px dashed #9CA3AF;
+      border-radius: 8px;
+      background: #FFFFFF;
+      touch-action: none;
+    }
+    .sig-btn-clear {
+      background: #E5E7EB;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-top: 5px;
+      cursor: pointer;
+      float: right;
+    }
+
+    /* الأزرار */
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.98rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-orange { background: var(--orange); color: #FFF; }
+    .btn-orange:active { background: var(--orange-dark); }
+    .btn-whatsapp { background: var(--green-wa); color: #FFF; }
+
+    /* شريط التنقل السفلي */
+    .nav-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      display: flex;
+      height: 56px;
+      z-index: 100;
+    }
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      color: #6B7280;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .nav-item.active { color: var(--orange); border-top: 3px solid var(--orange); }
+
+    /* قائمة البطاقات */
+    .fiche-card {
+      background: #FFF;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      border-left: 4px solid var(--orange);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .fiche-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 4px; }
+    .fiche-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .btn-sm {
+      flex: 1;
+      padding: 6px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-sm-dl { background: #E5E7EB; color: #374151; }
+    .btn-sm-wa { background: var(--green-wa); color: #FFF; }
+    .btn-sm-del { background: #FEE2E2; color: var(--red-err); max-width: 38px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo-box">
+      <img src="logo.png" alt="ENERGICAL" onerror="this.style.display='none'">
+      <div>
+        <div class="brand-title">ENERGICAL</div>
+        <div class="brand-sub">Beyond Your Dreams</div>
+      </div>
+    </div>
+    <button class="lang-btn" id="lang-btn" onclick="toggleLang()">العربية 🇩🇿</button>
+  </header>
+
+  <!-- الصفحة 1: ملء البطاقة -->
+  <div id="page-form" class="container">
+    <div class="fiche-badge" id="fiche-badge">FICHE N° 000001</div>
+
+    <div class="card">
+      <div class="card-title">👨‍🔧 <span data-i18n="sec_tech">Technicien</span></div>
+      <div class="form-group">
+        <label data-i18n="lbl_tech">Nom du technicien *</label>
+        <input type="text" id="tech_name" placeholder="Nom du technicien">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">👤 <span data-i18n="sec_client">Informations Client</span></div>
+      <div class="form-group">
+        <label data-i18n="lbl_cname">Nom et Prénom *</label>
+        <input type="text" id="client_name" placeholder="Nom complet">
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_caddr">Adresse *</label>
+        <input type="text" id="client_addr" placeholder="Adresse du client">
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_cphone">Numéro de téléphone *</label>
+        <input type="tel" id="client_phone" placeholder="05 / 06 / 07...">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔧 <span data-i18n="sec_app">Informations Appareil</span></div>
+      <div class="form-group">
+        <label data-i18n="lbl_apptype">Type d'appareil *</label>
+        <select id="app_type">
+          <option value="" disabled selected data-i18n="opt_select">-- Sélectionner un appareil --</option>
+          <option value="Chauffe-eau">Chauffe-eau</option>
+          <option value="Chauffe-eau smart">Chauffe-eau smart</option>
+          <option value="Chaudière">Chaudière</option>
+          <option value="Pompe">Pompe</option>
+          <option value="Cumulus">Cumulus</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_serial">Numéro de série *</label>
+        <input type="text" id="app_serial" placeholder="Numéro de série">
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_desc">Description de la panne *</label>
+        <textarea id="app_desc" rows="2" placeholder="Détails de la panne..."></textarea>
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_parts">Pièces de rechange utilisées *</label>
+        <textarea id="app_parts" rows="2" placeholder="Pièces (ou 'Aucune')"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">💰 <span data-i18n="sec_cost">Coûts</span></div>
+      <div class="form-group">
+        <label data-i18n="lbl_labor">Prix de réparation (DA) *</label>
+        <input type="number" id="cost_labor" value="0" min="0" oninput="calcTotal()">
+      </div>
+      <div class="form-group">
+        <label data-i18n="lbl_parts_cost">Prix des pièces de rechange (DA) *</label>
+        <input type="number" id="cost_parts" value="0" min="0" oninput="calcTotal()">
+      </div>
+      <div class="total-box">
+        <div style="font-size:0.8rem; font-weight:bold; color:#6B7280;" data-i18n="lbl_total">MONTANT TOTAL</div>
+        <div class="total-val" id="cost_total">0.00 DA</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📅 <span data-i18n="sec_sig">Date & Signature</span></div>
+      <div class="form-group">
+        <label data-i18n="lbl_date">Date de réparation *</label>
+        <input type="date" id="rep_date">
+      </div>
+      <div class="form-group" style="margin-top:8px;">
+        <label data-i18n="lbl_sig">Signature du technicien *</label>
+        <canvas id="sig-canvas"></canvas>
+        <button class="sig-btn-clear" onclick="clearSignature()" data-i18n="btn_clear">Effacer</button>
+        <div style="clear:both;"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-orange" onclick="handleSave(false)">
+      💾 <span data-i18n="btn_save">Enregistrer la fiche</span>
+    </button>
+    <button class="btn btn-whatsapp" onclick="handleSave(true)">
+      🟢 <span data-i18n="btn_wa">Envoyer via WhatsApp</span>
+    </button>
+  </div>
+
+  <!-- الصفحة 2: بطاقاتي -->
+  <div id="page-list" class="container" style="display:none;">
+    <input type="text" id="search-input" placeholder="🔍 Rechercher..." oninput="renderFiches()" style="margin-bottom:10px;">
+    <div id="fiches-list"></div>
+  </div>
+
+  <nav class="nav-bar">
+    <div class="nav-item active" id="nav-btn-form" onclick="switchPage('form')">
+      <span style="font-size:1.15rem;">➕</span>
+      <span data-i18n="nav_new">Nouvelle</span>
+    </div>
+    <div class="nav-item" id="nav-btn-list" onclick="switchPage('list')">
+      <span style="font-size:1.15rem;">📂</span>
+      <span data-i18n="nav_saved">Mes fiches</span>
+    </div>
+  </nav>
+
+  <script>
+    let currentLang = 'fr';
+    let isSigned = false;
+    let canvas, ctx;
+
+    const dict = {
+      fr: {
+        sec_tech: "Technicien", lbl_tech: "Nom du technicien *",
+        sec_client: "Informations Client", lbl_cname: "Nom et Prénom *",
+        lbl_caddr: "Adresse *", lbl_cphone: "Numéro de téléphone *",
+        sec_app: "Informations Appareil", lbl_apptype: "Type d'appareil *",
+        opt_select: "-- Sélectionner un appareil --", lbl_serial: "Numéro de série *",
+        lbl_desc: "Description de la panne *", lbl_parts: "Pièces de rechange utilisées *",
+        sec_cost: "Coût de la réparation", lbl_labor: "Prix de réparation (DA) *",
+        lbl_parts_cost: "Prix des pièces de rechange (DA) *", lbl_total: "MONTANT TOTAL",
+        sec_sig: "Date & Signature", lbl_date: "Date de réparation *",
+        lbl_sig: "Signature du technicien *", btn_clear: "Effacer",
+        btn_save: "Enregistrer la fiche", btn_wa: "Envoyer via WhatsApp",
+        nav_new: "Nouvelle", nav_saved: "Mes fiches",
+        err_fill: "Veuillez remplir toutes les cases obligatoires et signer !",
+        msg_saved: "Fiche enregistrée avec succès !",
+        confirm_del: "Supprimer cette fiche définitivement ?"
+      },
+      ar: {
+        sec_tech: "معلومات التقني", lbl_tech: "اسم التقني *",
+        sec_client: "معلومات الزبون", lbl_cname: "الاسم واللقب *",
+        lbl_caddr: "العنوان *", lbl_cphone: "رقم الهاتف *",
+        sec_app: "معلومات الجهاز", lbl_apptype: "نوع الجهاز *",
+        opt_select: "-- اختر نوع الجهاز --", lbl_serial: "الرقم التسلسلي *",
+        lbl_desc: "وصف العطب *", lbl_parts: "قطع الغيار المستعملة *",
+        sec_cost: "تكاليف الصيانة", lbl_labor: "ثمن التصليح (DA) *",
+        lbl_parts_cost: "ثمن قطع الغيار (DA) *", lbl_total: "المبلغ الإجمالي",
+        sec_sig: "التاريخ والإمضاء", lbl_date: "تاريخ الإصلاح *",
+        lbl_sig: "إمضاء التقني *", btn_clear: "مسح الإمضاء",
+        btn_save: "حفظ البطاقة", btn_wa: "إرسال عبر واتساب",
+        nav_new: "بطاقة جديدة", nav_saved: "بطاقاتي",
+        err_fill: "يرجى ملء جميع الخانات الإجبارية وإضافة الإمضاء!",
+        msg_saved: "تم حفظ البطاقة بنجاح!",
+        confirm_del: "هل تريد حذف هذه البطاقة نهائياً؟"
+      }
+    };
+
+    function initCanvas() {
+      canvas = document.getElementById('sig-canvas');
+      ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#111827';
+
+      let drawing = false;
+      function start(e) { drawing = true; isSigned = true; draw(e); }
+      function end() { drawing = false; ctx.beginPath(); }
+      function draw(e) {
+        if (!drawing) return;
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        ctx.lineTo(cx - rect.left, cy - rect.top);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - rect.left, cy - rect.top);
+      }
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mouseup', end);
+      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('touchstart', start);
+      canvas.addEventListener('touchend', end);
+      canvas.addEventListener('touchmove', draw);
+    }
+
+    function clearSignature() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      isSigned = false;
+    }
+
+    function calcTotal() {
+      const labor = parseFloat(document.getElementById('cost_labor').value) || 0;
+      const parts = parseFloat(document.getElementById('cost_parts').value) || 0;
+      document.getElementById('cost_total').innerText = (labor + parts).toFixed(2) + " DA";
+    }
+
+    function getNextId() {
+      let num = parseInt(localStorage.getItem('last_fiche_num') || "0") + 1;
+      return String(num).padStart(6, '0');
+    }
+
+    function updateBadge() {
+      document.getElementById('fiche-badge').innerText = (currentLang === 'ar' ? 'بطاقة رقم ' : 'FICHE N° ') + getNextId();
+    }
+
+    function toggleLang() {
+      currentLang = currentLang === 'fr' ? 'ar' : 'fr';
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('lang-btn').innerText = currentLang === 'fr' ? 'العربية 🇩🇿' : 'Français 🇫🇷';
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[currentLang][key]) el.innerText = dict[currentLang][key];
+      });
+      updateBadge();
+    }
+
+    function switchPage(page) {
+      document.getElementById('page-form').style.display = page === 'form' ? 'block' : 'none';
+      document.getElementById('page-list').style.display = page === 'list' ? 'block' : 'none';
+      document.getElementById('nav-btn-form').classList.toggle('active', page === 'form');
+      document.getElementById('nav-btn-list').classList.toggle('active', page === 'list');
+      if (page === 'list') renderFiches();
+    }
+
+    function validate() {
+      const fields = ['tech_name', 'client_name', 'client_addr', 'client_phone', 'app_type', 'app_serial', 'app_desc', 'app_parts', 'cost_labor', 'cost_parts', 'rep_date'];
+      let valid = true;
+
+      fields.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el.value || el.value.trim() === '') {
+          el.classList.add('is-invalid');
+          valid = false;
+        } else {
+          el.classList.remove('is-invalid');
+        }
+      });
+
+      if (!isSigned) {
+        canvas.style.borderColor = 'red';
+        valid = false;
+      } else {
+        canvas.style.borderColor = '#9CA3AF';
+      }
+
+      if (!valid) alert(dict[currentLang].err_fill);
+      return valid;
+    }
+
+    async function handleSave(sendWhatsApp) {
+      if (!validate()) return;
+
+      const fiche = {
+        id: getNextId(),
+        tech: document.getElementById('tech_name').value.trim(),
+        client: document.getElementById('client_name').value.trim(),
+        addr: document.getElementById('client_addr').value.trim(),
+        phone: document.getElementById('client_phone').value.trim(),
+        appType: document.getElementById('app_type').value,
+        serial: document.getElementById('app_serial').value.trim(),
+        desc: document.getElementById('app_desc').value.trim(),
+        parts: document.getElementById('app_parts').value.trim(),
+        labor: parseFloat(document.getElementById('cost_labor').value) || 0,
+        partsCost: parseFloat(document.getElementById('cost_parts').value) || 0,
+        date: document.getElementById('rep_date').value,
+        signature: canvas.toDataURL('image/png')
+      };
+
+      let list = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+      list.unshift(fiche);
+      localStorage.setItem('energical_fiches', JSON.stringify(list));
+      localStorage.setItem('last_fiche_num', parseInt(fiche.id));
+      localStorage.setItem('last_tech_name', fiche.tech);
+
+      alert(dict[currentLang].msg_saved);
+
+      if (sendWhatsApp) {
+        await shareFiche(fiche);
+      }
+
+      // إعادة تعيين الخانات
+      clearSignature();
+      ['client_name', 'client_addr', 'client_phone', 'app_type', 'app_serial', 'app_desc', 'app_parts'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('cost_labor').value = '0';
+      document.getElementById('cost_parts').value = '0';
+      calcTotal();
+      updateBadge();
+
+      if (!sendWhatsApp) switchPage('list');
+    }
+
+    function createPdfDoc(fiche) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ format: 'a4', unit: 'mm' });
+
+      // الشريط البرتقالي
+      doc.setFillColor(255, 92, 0);
+      doc.rect(0, 0, 210, 18, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont(undefined, 'bold');
+      doc.text("ENERGICAL - SERVICE MAINTENANCE (SAV)", 105, 12, { align: 'center' });
+
+      // المعلومات الأساسية
+      doc.setTextColor(55, 65, 81);
+      doc.setFontSize(11);
+      doc.text("FICHE N°: " + fiche.id, 15, 28);
+      doc.text("Date: " + fiche.date, 150, 28);
+      doc.text("Technicien: " + fiche.tech, 15, 36);
+
+      doc.setDrawColor(255, 92, 0);
+      doc.setLineWidth(0.8);
+      doc.line(15, 40, 195, 40);
+
+      // معلومات الزبون
+      doc.setFillColor(243, 244, 246);
+      doc.rect(15, 44, 180, 28, 'F');
+      doc.setFont(undefined, 'bold');
+      doc.text("INFORMATIONS CLIENT", 20, 50);
+      doc.setFont(undefined, 'normal');
+      doc.text("Nom & Prénom: " + fiche.client, 20, 58);
+      doc.text("Téléphone: " + fiche.phone, 120, 58);
+      doc.text("Adresse: " + fiche.addr, 20, 66);
+
+      // معلومات الجهاز
+      doc.setFillColor(243, 244, 246);
+      doc.rect(15, 76, 180, 54, 'F');
+      doc.setFont(undefined, 'bold');
+      doc.text("INFORMATIONS DE L'APPAREIL", 20, 82);
+      doc.setFont(undefined, 'normal');
+      doc.text("Type d'appareil: " + fiche.appType, 20, 90);
+      doc.text("N° de Série: " + fiche.serial, 120, 90);
+      doc.text("Description de la panne: " + fiche.desc, 20, 100, { maxWidth: 170 });
+      doc.text("Pièces de rechange: " + fiche.parts, 20, 116, { maxWidth: 170 });
+
+      // جدول التكاليف
+      const total = (fiche.labor + fiche.partsCost).toFixed(2);
+      doc.rect(15, 134, 180, 32);
+      doc.line(15, 142, 195, 142);
+      doc.setFont(undefined, 'bold');
+      doc.text("DESIGNATION", 20, 140);
+      doc.text("MONTANT (DA)", 150, 140);
+      doc.setFont(undefined, 'normal');
+      doc.text("Main d'œuvre / Réparation", 20, 148);
+      doc.text(fiche.labor.toFixed(2) + " DA", 150, 148);
+      doc.text("Pièces de rechange", 20, 156);
+      doc.text(fiche.partsCost.toFixed(2) + " DA", 150, 156);
+      doc.line(15, 158, 195, 158);
+      doc.setFont(undefined, 'bold');
+      doc.setTextColor(255, 92, 0);
+      doc.text("TOTAL:", 20, 163);
+      doc.text(total + " DA", 150, 163);
+
+      // الإمضاء
+      doc.setTextColor(55, 65, 81);
+      doc.setFont(undefined, 'bold');
+      doc.text("Signature du Technicien:", 130, 180);
+      if (fiche.signature) {
+        doc.addImage(fiche.signature, 'PNG', 130, 184, 50, 25);
+      }
+
+      return doc;
+    }
+
+    async function shareFiche(fiche) {
+      const doc = createPdfDoc(fiche);
+      const pdfBlob = doc.output('blob');
+      const file = new File([pdfBlob], `ENERGICAL_SAV_${fiche.id}.pdf`, { type: 'application/pdf' });
+
+      // تحويل الهاتف إلى الصيغة الدولية للجزائر
+      let phone = fiche.phone.replace(/[^0-9]/g, '');
+      if (phone.startsWith('0')) phone = '213' + phone.substring(1);
+
+      // مشاركة الملف مباشرة عبر واتساب إذا كان المتصفح يدعم ذلك
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Fiche SAV ${fiche.id}`,
+            text: `Fiche de maintenance ENERGICAL N° ${fiche.id} - Client: ${fiche.client}`
+          });
+          return;
+        } catch (e) {}
+      }
+
+      // في حال عدم دعم المتصفح لمشاركة الملف المباشرة: يحمّل الملف ويفتح واتساب الزبون
+      doc.save(`ENERGICAL_SAV_${fiche.id}.pdf`);
+      const msg = encodeURIComponent(`Bonjour ${fiche.client}, voici votre fiche de maintenance ENERGICAL N° ${fiche.id}`);
+      window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+    }
+
+    function downloadPdf(id) {
+      const list = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+      const f = list.find(x => x.id === id);
+      if (f) {
+        const doc = createPdfDoc(f);
+        doc.save(`ENERGICAL_SAV_${f.id}.pdf`);
+      }
+    }
+
+    function renderFiches() {
+      const q = (document.getElementById('search-input').value || '').toLowerCase();
+      const list = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+      const container = document.getElementById('fiches-list');
+      container.innerHTML = '';
+
+      const filtered = list.filter(f => f.id.includes(q) || f.client.toLowerCase().includes(q) || f.phone.includes(q) || f.serial.toLowerCase().includes(q));
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:30px; color:#9CA3AF;">Aucune fiche</div>`;
+        return;
+      }
+
+      filtered.forEach(f => {
+        const total = (f.labor + f.partsCost).toFixed(2);
+        const div = document.createElement('div');
+        div.className = 'fiche-card';
+        div.innerHTML = `
+          <div class="fiche-header">
+            <span>🟧 N° ${f.id} - ${f.client}</span>
+            <span style="color:var(--orange);">${total} DA</span>
+          </div>
+          <div style="font-size:0.83rem; color:#6B7280;">
+            <div>🔧 ${f.appType} | SN: ${f.serial}</div>
+            <div>📞 ${f.phone} | 📅 ${f.date}</div>
+          </div>
+          <div class="fiche-actions">
+            <button class="btn-sm btn-sm-dl" onclick="downloadPdf('${f.id}')">📄 PDF</button>
+            <button class="btn-sm btn-sm-wa" onclick='shareFiche(${JSON.stringify(f)})'>🟢 WhatsApp</button>
+            <button class="btn-sm btn-sm-del" onclick="deleteFiche('${f.id}')">🗑️</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function deleteFiche(id) {
+      if (confirm(dict[currentLang].confirm_del)) {
+        let list = JSON.parse(localStorage.getItem('energical_fiches') || '[]');
+        list = list.filter(f => f.id !== id);
+        localStorage.setItem('energical_fiches', JSON.stringify(list));
+        renderFiches();
+      }
+    }
+
+    window.onload = function() {
+      initCanvas();
+      document.getElementById('rep_date').value = new Date().toISOString().split('T')[0];
+      const savedTech = localStorage.getItem('last_tech_name');
+      if (savedTech) document.getElementById('tech_name').value = savedTech;
+      updateBadge();
+    };
+  </script>
+</body>
+</html>
